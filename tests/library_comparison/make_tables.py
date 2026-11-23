@@ -122,11 +122,19 @@ def gpu_times(model):
                     continue
             elif col == "pfjax" and pfjax_fixed(r, path):
                 col = "pfjax_fixed"
+            elif col == "pydpf":
+                col = "pydpf_eager"
+            elif col == "pydpf+compile":
+                col = "pydpf"
+            elif col.startswith("pydpf+pypomp_samplers"):
+                continue
             elif col.endswith("+pypomp_samplers"):
                 if col.startswith("pfjax") and pfjax_fixed(r, path):
                     continue
                 col = col.split("+")[0] + "_fast"
             out[col] = (r["warm_s"], r["cold_s"])
+    if "pydpf_eager" in out:
+        out.setdefault("pydpf", out.pop("pydpf_eager"))
     return out
 
 
@@ -304,6 +312,8 @@ the RTX 3090 numbers. Warm time, first call (with compilation) in parentheses; `
   cuthbert with pypomp's inverse-CDF gamma, Poisson and binomial samplers in their per-particle
   step (`--samplers pypomp`, `run_fast_samplers.sh`), the samplers pypomp's own measles model uses.
   The plain pfjax and cuthbert columns use `jax.random`'s exact samplers.
+- **pydpf**: torch's exact samplers, with the Euler step and measurement density under
+  `torch.compile` (`--compile`, `run_pydpf_compile.sh`), as the JAX libraries run under `jit`.
 - jax 0.11.2 for pypomp, pfjax and cuthbert; pfjax, cuthbert, pydpf, particles and pypfilt as in
   TABLES.md. R and the CPU-library projections are the same numbers as in TABLES.md.
 """

@@ -3,13 +3,13 @@
 usage: python bench_pypfilt.py MODEL J [J ...]
 """
 
+import copy
 import io
 import os
 import sys
 
-import pypfilt
-
 import common as C
+import pypfilt
 import pypfilt_models as M
 
 model_name = sys.argv[1]
@@ -19,11 +19,15 @@ y = C.data(model_name)
 obs_file = os.path.join(C.HERE, f"pypfilt-{model_name}-obs.ssv")
 with open(obs_file, "w") as f:
     f.write("time value\n")
-    for t, v in enumerate(y, start=1):
-        f.write(f"{t} {float(v)!r}\n")
+    f.writelines(f"{t} {float(v)!r}\n" for t, v in enumerate(y, start=1))
 
 if model_name == "lg":
-    comp, steps, prior, sdev = "pypfilt_models.LGModel", 1, 'x = { name = "norm", args.loc = 0.0, args.scale = 1.0 }', C.SY
+    comp, steps, prior, sdev = (
+        "pypfilt_models.LGModel",
+        1,
+        'x = { name = "norm", args.loc = 0.0, args.scale = 1.0 }',
+        C.SY,
+    )
 else:
     comp, steps, sdev = "pypfilt_models.SDEModel", C.NSTEP, C.TAU
     prior = f'x = {{ name = "norm", args.loc = {C.Z0M!r}, args.scale = {C.Z0S!r} }}'
@@ -48,7 +52,7 @@ steps_per_unit = {steps}
 [filter]
 particles = {J}
 prng_seed = {seed}
-history_window = -1
+history_window = 10
 resample.threshold = 1.0
 resample.method = "deterministic"
 regularisation.enabled = false
@@ -70,9 +74,13 @@ parameters.sdev = {sdev!r}
 
 
 for J in Js:
-    def run(seed, J=J):
-        (inst,) = list(pypfilt.load_instances(io.StringIO(toml(J, seed + 1))))
-        ctx = inst.build_context()
+    (base_inst,) = list(pypfilt.load_instances(io.StringIO(toml(J, 1))))
+    obs_tables = base_inst.build_context().data["obs"]
+
+    def run(seed, base_inst=base_inst, obs_tables=obs_tables):
+        settings = copy.deepcopy(base_inst.settings)
+        settings["filter"]["prng_seed"] = seed + 1
+        ctx = base_inst._replace(settings=settings).build_context(obs_tables=obs_tables)
         M.LOGLIK[0] = 0.0
         pypfilt.fit(ctx, filename=None)
         return M.LOGLIK[0]

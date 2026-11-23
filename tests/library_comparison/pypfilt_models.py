@@ -1,12 +1,15 @@
 """pypfilt components for the benchmark (imported by dotted path from the scenario TOML)."""
 
+import math
+
+import common as C
 import numpy as np
 import pypfilt
 import pypfilt.io
 import scipy.special
 import scipy.stats
 
-import common as C
+HALF_LOG_2PI = 0.5 * math.log(2.0 * math.pi)
 
 # Accumulated log p(y_1..y_t); pypfilt does not report a marginal likelihood.
 LOGLIK = [0.0]
@@ -29,18 +32,26 @@ class SDEModel(pypfilt.Model):
         rnd = ctx.component["random"]["model"]
         dt = time_step.dt
         z = prev["x"]
-        curr["x"] = z + (C.R * (1 - np.exp(z)) - C.SIG**2 / 2) * dt \
+        curr["x"] = (
+            z
+            + (C.R * (1 - np.exp(z)) - C.SIG**2 / 2) * dt
             + C.SIG * np.sqrt(dt) * rnd.normal(size=curr.shape)
+        )
 
 
 class GaussObs(pypfilt.obs.Univariate):
     def distribution(self, ctx, snapshot):
-        return scipy.stats.norm(loc=snapshot.state_vec["x"], scale=self.settings["parameters"]["sdev"])
+        return scipy.stats.norm(
+            loc=snapshot.state_vec["x"], scale=self.settings["parameters"]["sdev"]
+        )
 
     def log_llhd(self, ctx, snapshot, obs):
-        logs = super().log_llhd(ctx, snapshot, obs)
+        sd = float(self.settings["parameters"]["sdev"])
+        z = (float(obs["value"]) - snapshot.state_vec["x"]) / sd
+        logs = -0.5 * z * z - math.log(sd) - HALF_LOG_2PI
         # Weights still hold the previous (normalised) values at this point.
-        logw = np.log(snapshot.vec["weight"])
+        with np.errstate(divide="ignore"):
+            logw = np.log(snapshot.vec["weight"])
         LOGLIK[0] += float(scipy.special.logsumexp(logs + logw))
         return logs
 

@@ -6,13 +6,12 @@ interval. The scenario's [he10] table names the inputs file, the unit, T and the
 13 parameter values; the model reads its covariates and Euler grid from there.
 """
 
+import he10 as H
 import numpy as np
 import pypfilt
 import pypfilt.io
 import scipy.special
 import scipy.stats
-
-import he10 as H
 
 # Accumulated log p(y_1..y_t): pypfilt does not report a marginal likelihood.
 LOGLIK = [0.0]
@@ -33,35 +32,56 @@ class He10Model(pypfilt.Model):
         return [(s, np.dtype(float)) for s in H.STATES]
 
     def init(self, ctx, vec):
-        inp, th, u = _setup(ctx)
-        x = H.np_rinit(th, inp.pop[u, 0], vec.shape[0])
+        # Cache parsed inputs/theta on the model instance instead of rebuilding the 13-key
+        # dict on all 5,110 Euler steps.
+        self._inp, self._th, self._u = _setup(ctx)
+        x = H.np_rinit(self._th, self._inp.pop[self._u, 0], vec.shape[0])
         for j, s in enumerate(H.STATES):
             vec[s] = x[j]
 
     def update(self, ctx, time_step, is_fs, prev, curr):
-        inp, th, u = _setup(ctx)
-        k = int(round(time_step.start))
+        inp, th, u = self._inp, self._th, self._u
+        k = round(time_step.start)
         rng = ctx.component["random"]["model"]
-        if inp.first_step[k]:  # accumvars: W and C restart at every observation interval
+        if inp.first_step[
+            k
+        ]:  # accumvars: W and C restart at every observation interval
             W = np.zeros(prev.shape[0])
             C = np.zeros(prev.shape[0])
         else:
             W, C = prev["W"], prev["C"]
-        S, E, I, R, W, C = H.np_step(rng, prev["S"], prev["E"], prev["I"], W, C, th, k, inp, u)
-        curr["S"], curr["E"], curr["I"], curr["R"], curr["W"], curr["C"] = S, E, I, R, W, C
+        S, E, I, R, W, C = H.np_step(
+            rng, prev["S"], prev["E"], prev["I"], W, C, th, k, inp, u
+        )
+        curr["S"], curr["E"], curr["I"], curr["R"], curr["W"], curr["C"] = (
+            S,
+            E,
+            I,
+            R,
+            W,
+            C,
+        )
 
 
 class He10Obs(pypfilt.obs.Univariate):
+    def _params(self, ctx):
+        # Cache rho/psi per context instance to avoid rebuilding the dict on all 730 observations.
+        if getattr(self, "_ctx_id", None) != id(ctx):
+            _, th, _ = _setup(ctx)
+            self._ctx_id = id(ctx)
+            self._rho, self._psi = th["rho"], th["psi"]
+        return self._rho, self._psi
+
     def distribution(self, ctx, snapshot):
         # Only used for simulating observations / quantiles, not for filtering.
-        _, th, _ = _setup(ctx)
-        m = th["rho"] * snapshot.state_vec["C"]
-        v = m * (1.0 - th["rho"] + th["psi"] ** 2 * m)
+        rho, psi = self._params(ctx)
+        m = rho * snapshot.state_vec["C"]
+        v = m * (1.0 - rho + psi**2 * m)
         return scipy.stats.norm(loc=m, scale=np.sqrt(v) + H.TOL)
 
     def log_llhd(self, ctx, snapshot, obs):
-        _, th, _ = _setup(ctx)
-        logs = H.np_dmeas(float(obs["value"]), snapshot.state_vec["C"], th["rho"], th["psi"])
+        rho, psi = self._params(ctx)
+        logs = H.np_dmeas(float(obs["value"]), snapshot.state_vec["C"], rho, psi)
         # Weights still hold the previous (normalised) values at this point.
         with np.errstate(divide="ignore"):
             logw = np.log(snapshot.vec["weight"])

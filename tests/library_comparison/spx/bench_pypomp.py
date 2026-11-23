@@ -1,10 +1,11 @@
 """pypomp: pypomp.models.spx() through pypomp.functional.pfilter (float32, systematic, thresh=0).
 
-layout nested (default): thetas (nthetas, d), keys (nthetas, nreps); pypomp vmaps over
-    thetas and lax.maps over the reps, as Pomp.pfilter(reps=...) in tests/spx/timing/run.py does.
-layout flat: thetas repeated to (nthetas*nreps, d), keys (nthetas*nreps, 1), so every filter
-    runs in one vmap.
-The call is wrapped in jax.jit (struct closed over), so a warm call is a single dispatch.
+layout api (default, alias 'nested'): calls pypomp.functional.pfilter directly with
+    thetas (nthetas, d) and keys (nthetas, nreps), using pypomp's own batching heuristic
+    (auto-batching up to ~3M particles on GPU, reps_batch_size=1 on CPU) without an outer
+    jax.jit that would disable _run_reps's batching logic.
+layout flat: thetas repeated to (nthetas*nreps, d), keys (nthetas*nreps, 1), wrapped in
+    jax.jit so every filter runs in a single vmap.
 
 usage: python bench_pypomp.py --J 1000 --nthetas 36 --nreps 24 --device gpu [--layout flat]
 """
@@ -15,7 +16,7 @@ import spx_common as C
 
 
 def _extra(p):
-    p.add_argument("--layout", choices=["nested", "flat"], default="nested")
+    p.add_argument("--layout", choices=["nested", "api", "flat"], default="nested")
 
 
 args = C.parse_args("pypomp", extra=_extra)
@@ -56,12 +57,14 @@ J, nth, nrep = args.J, args.nthetas, args.nreps
 thetas = jnp.asarray(inp["thetas"], dtype=jnp.float32)
 keys = jax.random.split(jax.random.key(args.seed), nth * nrep)
 
-if args.layout == "nested":
+if args.layout in ("nested", "api"):
     th_in, keys_in = thetas, keys.reshape(nth, nrep)
+    # Call F.pfilter directly (it is jitted internally): wrapping in an outer jax.jit would
+    # trigger _is_traced() and bypass pypomp's GPU/CPU batching heuristic.
+    pf = lambda th, k: F.pfilter(struct, th, J, k)["logLik"]
 else:
     th_in, keys_in = jnp.repeat(thetas, nrep, axis=0), keys.reshape(nth * nrep, 1)
-
-pf = jax.jit(lambda th, k: F.pfilter(struct, th, J, k)["logLik"])
+    pf = jax.jit(lambda th, k: F.pfilter(struct, th, J, k)["logLik"])
 
 
 def run():

@@ -14,18 +14,28 @@ usage: python bench_pypfilt.py --J 1000 --nthetas 36 --nreps 24 --procs 32
 
 import spx_common as C
 
-args = C.parse_args("pypfilt", cpu_only=True)
 
-import io  # noqa: E402
-import multiprocessing as mp  # noqa: E402
-import os  # noqa: E402
-import shutil  # noqa: E402
-import tempfile  # noqa: E402
+def _extra(p):
+    p.add_argument(
+        "--history-window",
+        type=int,
+        default=10,
+        help="pypfilt filter.history_window (avoids keeping all T=3523 snapshots)",
+    )
 
-import numpy as np  # noqa: E402
-import pypfilt  # noqa: E402
 
-import pypfilt_spx as M  # noqa: E402
+args = C.parse_args("pypfilt", cpu_only=True, extra=_extra)
+
+import copy
+import io
+import multiprocessing as mp
+import os
+import shutil
+import tempfile
+
+import numpy as np
+import pypfilt
+import pypfilt_spx as M
 
 INP = C.load_inputs(args.T, args.nthetas, args.theta_set)
 T = len(INP["ys"])
@@ -34,8 +44,10 @@ WORK = tempfile.mkdtemp(prefix="pfb-spx-pypfilt-")
 OBS_FILE = os.path.join(WORK, "spx-obs.ssv")
 with open(OBS_FILE, "w") as f:
     f.write("time value\n")
-    for n, v in enumerate(INP["ys"].astype(np.float64), start=1):
-        f.write(f"{n} {float(v)!r}\n")
+    f.writelines(
+        f"{n} {float(v)!r}\n"
+        for n, v in enumerate(INP["ys"].astype(np.float64), start=1)
+    )
 
 
 def toml(theta, seed):
@@ -58,7 +70,7 @@ steps_per_unit = 1
 [filter]
 particles = {args.J}
 prng_seed = {seed}
-history_window = -1
+history_window = {args.history_window}
 resample.threshold = 1.0
 resample.method = "deterministic"
 regularisation.enabled = false
@@ -78,25 +90,42 @@ file = "{OBS_FILE}"
 """
 
 
+# Parse template TOML and load observation table once outside the timer.
+(BASE_INST,) = list(pypfilt.load_instances(io.StringIO(toml(INP["thetas"][0], 1))))
+OBS_TABLES = BASE_INST.build_context().data["obs"]
+
+
 def run_one(task):
     theta, seed = task
-    (inst,) = list(pypfilt.load_instances(io.StringIO(toml(theta, seed))))
-    ctx = inst.build_context()
+    settings = copy.deepcopy(BASE_INST.settings)
+    settings["filter"]["prng_seed"] = seed
+    settings["spx"] = dict(zip(NAMES, theta))
+    inst = BASE_INST._replace(settings=settings)
+    ctx = inst.build_context(obs_tables=OBS_TABLES)
     M.LOGLIK[0] = 0.0
     pypfilt.fit(ctx, filename=None)
     return M.LOGLIK[0]
 
 
 tasks = [
-    (tuple(float(v) for v in INP["thetas"][i]), 1 + args.seed * 1_000_003 + i * args.nreps + r)
-    for i in range(args.nthetas) for r in range(args.nreps)
+    (
+        tuple(float(v) for v in INP["thetas"][i]),
+        1 + args.seed * 1_000_003 + i * args.nreps + r,
+    )
+    for i in range(args.nthetas)
+    for r in range(args.nreps)
 ]
 
 if __name__ == "__main__":
     pool = mp.get_context("fork").Pool(args.procs) if args.procs > 1 else None
     try:
+
         def run():
-            out = pool.map(run_one, tasks, chunksize=1) if pool else list(map(run_one, tasks))
+            out = (
+                pool.map(run_one, tasks, chunksize=1)
+                if pool
+                else list(map(run_one, tasks))
+            )
             return np.array(out).reshape(args.nthetas, args.nreps)
 
         cold, ll = C.timed(run)
@@ -108,8 +137,16 @@ if __name__ == "__main__":
         shutil.rmtree(WORK, ignore_errors=True)
     assert np.array_equal(ll, ll2, equal_nan=True)
     C.record(
-        args, "pypfilt", T, cold, warm, ll,
+        args,
+        "pypfilt",
+        T,
+        cold,
+        warm,
+        ll,
         C.versions("pypfilt", "numpy", "scipy"),
-        variant="fit/scenario", dtype="float64", resampler="deterministic(systematic)",
+        variant="fit/scenario",
+        dtype="float64",
+        resampler="deterministic(systematic)",
         procs=args.procs,
+        history_window=args.history_window,
     )

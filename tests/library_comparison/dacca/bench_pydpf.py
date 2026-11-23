@@ -10,25 +10,29 @@ interval: the filter targets p(y_1..y_T), like pypomp.
 usage: .venv-torch/bin/python bench_pydpf.py --J 5000 --nthetas 36 --nreps 36 --device gpu
 """
 
-import os
 import time
 
 import dacca_common as DC
 
 
 def _extra(ap):
-    ap.add_argument("--chunk", type=int, default=0, help="filters per batch (0 = all at once)")
+    ap.add_argument(
+        "--chunk", type=int, default=0, help="filters per batch (0 = all at once)"
+    )
+    ap.add_argument(
+        "--compile", action="store_true", help="torch.compile the Euler step"
+    )
 
 
 args = DC.parse_args("pydpf", extra=_extra)
 if args.device == "cpu":
     DC.set_cpu_env(threads=args.procs)
 
-import math  # noqa: E402
+import math
 
-import numpy as np  # noqa: E402
-import pydpf  # noqa: E402
-import torch  # noqa: E402
+import numpy as np
+import pydpf
+import torch
 
 dev = torch.device("cuda" if args.device == "gpu" else "cpu")
 if args.device == "cpu":
@@ -46,12 +50,77 @@ DT = inp["dt_blocks"].astype(np.float64).tolist()
 DPOP = inp["cov_blocks"][..., 1].astype(np.float64).tolist()
 POP = inp["cov_blocks"][..., 2].astype(np.float64).tolist()
 POP0 = float(inp["cov0"][2])
+# The same per-step scalars as 0-d tensors for the compiled step (Python floats would recompile it per value).
+DT_T, DPOP_T, POP_T = (
+    torch.tensor(a, dtype=torch.float32, device=dev)
+    for a in (inp["dt_blocks"], inp["cov_blocks"][..., 1], inp["cov_blocks"][..., 2])
+)
 gen = torch.Generator(device=dev)
+
+
+def _step_body(
+    S,
+    I,
+    Y,
+    R1,
+    R2,
+    R3,
+    Mn,
+    cnt,
+    dw,
+    om,
+    be,
+    gamma,
+    m,
+    rho,
+    c,
+    sigma,
+    alpha,
+    delta,
+    neps,
+    dt,
+    dpopdt,
+    pop,
+):
+    effI = (I / pop) ** alpha
+    inf = (om + (be + sigma * dw / dt) * effI) * S
+    pass0, pass1, pass2, pass3 = gamma * I, neps * R1, neps * R2, neps * R3
+    disease = m * I
+    S_n = S + (dpopdt + delta * pop - inf - delta * S + pass3 + rho * Y) * dt
+    I_n = I + (c * inf - disease - delta * I - pass0) * dt
+    Y_n = Y + ((1 - c) * inf - delta * Y - rho * Y) * dt
+    R1_n = R1 + (pass0 - pass1 - delta * R1) * dt
+    R2_n = R2 + (pass1 - pass2 - delta * R2) * dt
+    R3_n = R3 + (pass2 - pass3 - delta * R3) * dt
+    Mn_n = Mn + disease * dt
+    neg = (
+        (S_n < 0)
+        | (I_n < 0)
+        | (Y_n < 0)
+        | (Mn_n < 0)
+        | (R1_n < 0)
+        | (R2_n < 0)
+        | (R3_n < 0)
+    )
+    cnt = cnt + neg
+    return (
+        S_n.clamp_min(0),
+        I_n.clamp_min(0),
+        Y_n.clamp_min(0),
+        R1_n.clamp_min(0),
+        R2_n.clamp_min(0),
+        R3_n.clamp_min(0),
+        Mn_n.clamp_min(0),
+        cnt,
+    )
+
+
+_step = torch.compile(_step_body) if args.compile else None
 
 
 def interval(x, th, t):
     """Advance x (B, J, 8) through observation interval t; th (B, P)."""
-    g = lambda k: th[:, P[k]].unsqueeze(1)  # noqa: E731  (B, 1)
+    g = lambda k: th[:, P[k]].unsqueeze(1)
     gamma, m, rho, c = g("gamma"), g("m"), g("rho"), g("c")
     sigma, alpha, delta, neps = g("sigma"), g("alpha"), g("delta"), 3.0 * g("epsilon")
     cov = COV[t]
@@ -62,6 +131,32 @@ def interval(x, th, t):
     for k in range(K):
         dt, dpopdt, pop = DT[t][k], DPOP[t][k], POP[t][k]
         dw = torch.randn(S.shape, device=dev, generator=gen) * math.sqrt(dt)
+        if _step is not None:
+            S, I, Y, R1, R2, R3, Mn, cnt = _step(
+                S,
+                I,
+                Y,
+                R1,
+                R2,
+                R3,
+                Mn,
+                cnt,
+                dw,
+                omega[:, k : k + 1],
+                beta[:, k : k + 1],
+                gamma,
+                m,
+                rho,
+                c,
+                sigma,
+                alpha,
+                delta,
+                neps,
+                DT_T[t, k],
+                DPOP_T[t, k],
+                POP_T[t, k],
+            )
+            continue
         effI = (I / pop) ** alpha
         inf = (omega[:, k : k + 1] + (beta[:, k : k + 1] + sigma * dw / dt) * effI) * S
         pass0, pass1, pass2, pass3 = gamma * I, neps * R1, neps * R2, neps * R3
@@ -73,10 +168,23 @@ def interval(x, th, t):
         R2_n = R2 + (pass1 - pass2 - delta * R2) * dt
         R3_n = R3 + (pass2 - pass3 - delta * R3) * dt
         Mn_n = Mn + disease * dt
-        neg = (S_n < 0) | (I_n < 0) | (Y_n < 0) | (Mn_n < 0) | (R1_n < 0) | (R2_n < 0) | (R3_n < 0)
+        neg = (
+            (S_n < 0)
+            | (I_n < 0)
+            | (Y_n < 0)
+            | (Mn_n < 0)
+            | (R1_n < 0)
+            | (R2_n < 0)
+            | (R3_n < 0)
+        )
         cnt = cnt + neg
         S, I, Y = S_n.clamp_min(0), I_n.clamp_min(0), Y_n.clamp_min(0)
-        R1, R2, R3, Mn = R1_n.clamp_min(0), R2_n.clamp_min(0), R3_n.clamp_min(0), Mn_n.clamp_min(0)
+        R1, R2, R3, Mn = (
+            R1_n.clamp_min(0),
+            R2_n.clamp_min(0),
+            R3_n.clamp_min(0),
+            Mn_n.clamp_min(0),
+        )
     return torch.stack([S, I, Y, Mn, R1, R2, R3, cnt], dim=-1)
 
 
@@ -104,18 +212,24 @@ class Obs(pydpf.Module):
         z = (observation[:, 0:1] - Mn) / sc
         lp = -0.5 * z * z - torch.log(sc) - LOG_SQRT_2PI
         ll = torch.logaddexp(lp, torch.full_like(lp, LTOL))
-        return torch.where(torch.isfinite(v) & (cnt <= 0), ll, torch.full_like(ll, LTOL))
+        return torch.where(
+            torch.isfinite(v) & (cnt <= 0), ll, torch.full_like(ll, LTOL)
+        )
 
 
 pf = pydpf.ParticleFilter(
     resampler=pydpf.SystematicResampler(generator=gen),
-    SSM=pydpf.FilteringModel(dynamic_model=Dyn(), observation_model=Obs(), prior_model=Prior()),
+    SSM=pydpf.FilteringModel(
+        dynamic_model=Dyn(), observation_model=Obs(), prior_model=Prior()
+    ),
 ).to(dev)
 agg = pydpf.LogLikelihoodFactors()
 
 nth, nrep, J = args.nthetas, args.nreps, args.J
 B = nth * nrep
-thetas = torch.tensor(np.repeat(inp["thetas"][:nth], nrep, axis=0), dtype=torch.float32, device=dev)
+thetas = torch.tensor(
+    np.repeat(inp["thetas"][:nth], nrep, axis=0), dtype=torch.float32, device=dev
+)
 ys = torch.tensor(inp["ys"], dtype=torch.float32, device=dev).reshape(T, 1, 1)
 chunk = args.chunk if 0 < args.chunk < B else B
 
@@ -127,8 +241,13 @@ def workload(c):
         for lo in range(0, B, chunk):
             th = thetas[lo : lo + chunk]
             y = ys.expand(T, th.shape[0], 1)
-            f = pf(n_particles=J, time_extent=T - 1, aggregation_function=agg, observation=y,
-                   series_metadata=th)
+            f = pf(
+                n_particles=J,
+                time_extent=T - 1,
+                aggregation_function=agg,
+                observation=y,
+                series_metadata=th,
+            )
             out.append(f.sum(0)[:, 0])
         ll = torch.cat(out).cpu().numpy()  # .cpu() syncs the device
     return ll.reshape(nth, nrep)
@@ -142,6 +261,18 @@ def call(c):
 
 cold_s, ll = call(0)
 warm_s, _ = call(1)
-DC.record("pydpf", args, inp, cold_s, warm_s, ll, DC.versions("pydpf", "torch"),
-          variant="ParticleFilter/systematic", dtype="float32", resampler="systematic", chunk=chunk,
-          torch_threads=torch.get_num_threads() if args.device == "cpu" else None)
+DC.record(
+    "pydpf+compile" if args.compile else "pydpf",
+    args,
+    inp,
+    cold_s,
+    warm_s,
+    ll,
+    DC.versions("pydpf", "torch"),
+    variant="ParticleFilter/systematic",
+    dtype="float32",
+    resampler="systematic",
+    chunk=chunk,
+    torch_threads=torch.get_num_threads() if args.device == "cpu" else None,
+    torch_compile=args.compile,
+)

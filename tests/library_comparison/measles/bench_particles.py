@@ -14,21 +14,20 @@ one BLAS/OpenMP thread each. ESSrmin=1 resamples at every observation.
 
 import os
 import sys
-import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import he10 as H  # noqa: E402
+import he10 as H
 
 H.single_thread_env()
 args = H.parse_args("particles")
 
-import multiprocessing as mp  # noqa: E402
+import multiprocessing as mp
 
-import numpy as np  # noqa: E402
-import particles  # noqa: E402
-from particles import distributions as dists  # noqa: E402
-from particles import state_space_models as ssm  # noqa: E402
+import numpy as np
+import particles
+from particles import distributions as dists
+from particles import state_space_models as ssm
 
 inp = H.Inputs(args.panel, args.T)
 
@@ -45,9 +44,24 @@ class IntervalDist(dists.ProbDist):
         m = self.mod
         if self.xp is None:
             x = H.np_rinit(m.th, m.inp.pop[m.u, 0], size)
+            S, E, I = x[0], x[1], x[2]
         else:
-            x = self.xp.T
-        return H.np_interval(m.rng, x, self.t, m.th, m.inp, m.u).T  # (N, 6)
+            S, E, I = self.xp[:, 0], self.xp[:, 1], self.xp[:, 2]
+        W = np.zeros(S.shape[0])
+        C = np.zeros(S.shape[0])
+        k0 = m.inp.step0[self.t]
+        for k in range(k0, k0 + m.inp.nstep[self.t]):
+            S, E, I, R, W, C = H.np_step(m.rng, S, E, I, W, C, m.th, k, m.inp, m.u)
+        out = np.empty((S.shape[0], 6))
+        out[:, 0], out[:, 1], out[:, 2], out[:, 3], out[:, 4], out[:, 5] = (
+            S,
+            E,
+            I,
+            R,
+            W,
+            C,
+        )
+        return out
 
 
 class MeasDist(dists.ProbDist):
@@ -74,31 +88,55 @@ class He10SSM(ssm.StateSpaceModel):
 def run_one(task):
     i, r, u = task
     seed = H.task_seed(args.seed, i, r, u)
-    np.random.seed(np.random.SeedSequence(seed).generate_state(1))  # particles' resampling uses np.random
-    mod = He10SSM(th=H.np_theta(inp.thetas(args.nthetas)[i, u]), inp=inp, u=u,
-                  rng=np.random.default_rng(seed))
-    alg = particles.SMC(fk=ssm.Bootstrap(ssm=mod, data=list(inp.ys[u])), N=args.J,
-                        resampling="systematic", ESSrmin=1.0, store_history=False,
-                        collect=None, verbose=False)
+    np.random.seed(
+        np.random.SeedSequence(seed).generate_state(1)
+    )  # particles' resampling uses np.random
+    mod = He10SSM(
+        th=H.np_theta(inp.thetas(args.nthetas)[i, u]),
+        inp=inp,
+        u=u,
+        rng=np.random.default_rng(seed),
+    )
+    alg = particles.SMC(
+        fk=ssm.Bootstrap(ssm=mod, data=list(inp.ys[u])),
+        N=args.J,
+        resampling="systematic",
+        ESSrmin=1.0,
+        store_history=False,
+        collect=None,
+        verbose=False,
+    )
     alg.run()
     return float(alg.logLt)
 
 
-def run():
-    tasks = H.task_list(args.nthetas, args.nreps, inp.U)
-    if args.procs <= 1:
-        out = [run_one(t) for t in tasks]
-    else:
-        with mp.get_context("fork").Pool(args.procs) as pool:
-            out = pool.map(run_one, tasks, chunksize=1)
-    return np.array(out).reshape(args.nthetas, args.nreps, inp.U)
-
-
 if __name__ == "__main__":
-    ll, tm = H.timed_calls(run, args.calls)
+    tasks = H.task_list(args.nthetas, args.nreps, inp.U)
+    pool = mp.get_context("fork").Pool(args.procs) if args.procs > 1 else None
+    try:
+
+        def run():
+            out = (
+                pool.map(run_one, tasks, chunksize=1)
+                if pool
+                else [run_one(t) for t in tasks]
+            )
+            return np.array(out).reshape(args.nthetas, args.nreps, inp.U)
+
+        ll, tm = H.timed_calls(run, args.calls)
+    finally:
+        if pool:
+            pool.close()
+            pool.join()
     cold, warm = tm.pop("cold_s"), tm.pop("warm_s", None)
     H.record(
-        args, "particles", inp, ll, cold, warm, **tm,
+        args,
+        "particles",
+        inp,
+        ll,
+        cold,
+        warm,
+        **tm,
         samplers="numpy Generator standard_gamma / poisson / binomial (exact)",
         dtype="float64",
         versions=H.versions("particles", "numpy", "scipy"),

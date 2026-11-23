@@ -42,11 +42,19 @@ def add_args(p):
         "--chunk",
         type=int,
         default=0,
-        help="filters per vmapped chunk (0 = all at once)",
+        help="filters per vmapped chunk (0 = auto ~3M particles on GPU, all at once on CPU; -1 = all at once)",
+    )
+    p.add_argument(
+        "--rng",
+        choices=["interval", "step"],
+        default="step",
+        help="interval = draw a whole interval's randomness at once; step = split the key every Euler step",
     )
 
 
 args = H.parse_args("pfjax", add_args)
+
+import math
 
 import jax
 import jax.numpy as jnp
@@ -62,6 +70,14 @@ if args.samplers == "pypomp":
 I = H.P  # parameter index in the kernel order
 MU = H.MU
 TOL = H.TOL
+LOG_TOL = math.log(TOL)
+LOG_HALF = math.log(0.5)
+PARTICLES_PER_BATCH = 3 * 2**20  # same GPU batch target as pypomp 1.4.0
+
+
+def _even_batch(size, batch):
+    """Largest chunk <= batch (and >= batch/2) with minimal padding, matching pypomp 1.4.0."""
+    return min(range((batch + 1) // 2, batch + 1), key=lambda b: (-size % b, -b))
 
 
 def euler_probs(r0, dt):
@@ -109,13 +125,12 @@ def step_jax(key, x, th, dt, pop, b, term, coh):
     return finish(x, th, pop, dt, dw, births, x0, x1)
 
 
-def step_pypomp(key, x, th, dt, pop, b, term, coh):
-    """One Euler step for one particle with pypomp.random's inverse-CDF samplers (as in model 001b)."""
+def step_pypomp(u, x, th, dt, pop, b, term, coh):
+    """One Euler step for one particle with pypomp.random's inverse-CDF samplers on pre-drawn uniforms."""
     br, beta = step_common(th, dt, pop, b, term, coh)
     S, E, Ii = x[0:1], x[1:2], x[2:3]  # shape (1,): smp helpers expect a particle axis
     foi = beta * (Ii + th[I["iota"]]) / pop
     s2 = th[I["sigmaSE"]] ** 2
-    u = jax.random.uniform(key, (smp.N_GAMMA_UNIFORMS + 7, 1))
     u_gamma, u = u[: smp.N_GAMMA_UNIFORMS], u[smp.N_GAMMA_UNIFORMS :]
     dw = smp.gamma(u_gamma, dt / s2) * s2
     births = smp.poisson(u[0], br * dt)
@@ -127,25 +142,47 @@ def step_pypomp(key, x, th, dt, pop, b, term, coh):
     return finish(x, th, pop, dt, dw[0], births[0], x0, x1)
 
 
+def _log1mexp(x):
+    near_zero = x > LOG_HALF
+    a = jnp.log(-jnp.expm1(jnp.where(near_zero, x, -1.0)))
+    b = jnp.log1p(-jnp.exp(jnp.where(near_zero, -1.0, x)))
+    return jnp.where(near_zero, a, b)
+
+
+def _log_ndtr_diff(z_hi, z_lo):
+    flip = (z_hi + z_lo) > 0.0
+    hi = jnp.where(flip, -z_lo, z_hi)
+    lo = jnp.where(flip, -z_hi, z_lo)
+    log_hi = jax.scipy.special.log_ndtr(hi)
+    d = jax.scipy.special.log_ndtr(lo) - log_hi
+    ok = d < 0.0
+    return jnp.where(ok, log_hi + _log1mexp(jnp.where(ok, d, -1.0)), -jnp.inf)
+
+
 def dmeas(y, C, th):
+    """He10 measurement log-density in log space, matching pypomp 1.4.0's log_ndtr_diff."""
     rho, psi = th[I["rho"]], th[I["psi"]]
     m = rho * C
     v = m * (1.0 - rho + psi**2 * m)
     sd = jnp.sqrt(v) + TOL
-    upper = jax.scipy.stats.norm.cdf(y + 0.5, m, sd)
-    lower = jax.scipy.stats.norm.cdf(y - 0.5, m, sd)
-    lik = jnp.where(y > TOL, upper - lower, upper) + TOL
-    lik = jnp.where(C < 0, 0.0, lik)
-    lik = jnp.where(jnp.isnan(y), 1.0, lik)
-    return jnp.log(lik)
+    z_hi = (y + 0.5 - m) / sd
+    z_lo = (y - 0.5 - m) / sd
+    log_lik = jnp.where(
+        y > TOL, _log_ndtr_diff(z_hi, z_lo), jax.scipy.special.log_ndtr(z_hi)
+    )
+    log_lik = jnp.logaddexp(log_lik, LOG_TOL)
+    log_lik = jnp.where(C < 0, -jnp.inf, log_lik)
+    return jnp.where(jnp.isnan(y), 0.0, log_lik)
 
 
 class He10(BaseModel):
     """State x = [S, E, I, R, W, C]; theta = 13 natural-scale parameters (he10.PARAMS order)."""
 
-    def __init__(self, step, nstep_fixed=None):
+    def __init__(self, step, max_steps, use_pypomp_samplers=False, nstep_fixed=None):
         super().__init__(bootstrap=True)
         self.step = step
+        self.max_steps = max_steps
+        self.use_pypomp_samplers = use_pypomp_samplers
         self.nstep_fixed = (
             nstep_fixed  # static substep count when every interval has the same nstep
         )
@@ -160,12 +197,11 @@ class He10(BaseModel):
     def interval(self, key, x, yc, theta):
         """Euler steps over the interval ending at observation yc (W, C reset first)."""
         x = x.at[4].set(0.0).at[5].set(0.0)
+        n = self.nstep_fixed if self.nstep_fixed is not None else yc["nstep"]
 
-        def body(j, carry):
-            x, key = carry
-            key, sub = jax.random.split(key)
-            x = self.step(
-                sub,
+        def step_j(r, j, x):
+            return self.step(
+                r,
                 x,
                 theta,
                 yc["dt"][j],
@@ -174,10 +210,28 @@ class He10(BaseModel):
                 yc["term"][j],
                 yc["coh"][j],
             )
-            return x, key
 
-        n = self.nstep_fixed if self.nstep_fixed is not None else yc["nstep"]
-        return jax.lax.fori_loop(0, n, body, (x, key))[0]
+        if args.rng == "step":
+
+            def body(j, carry):
+                x, key = carry
+                key, sub = jax.random.split(key)
+                r = (
+                    jax.random.uniform(sub, (smp.N_GAMMA_UNIFORMS + 7, 1))
+                    if self.use_pypomp_samplers
+                    else sub
+                )
+                return step_j(r, j, x), key
+
+            return jax.lax.fori_loop(0, n, body, (x, key))[0]
+
+        if self.use_pypomp_samplers:
+            rands = jax.random.uniform(
+                key, (self.max_steps, smp.N_GAMMA_UNIFORMS + 7, 1)
+            )
+        else:
+            rands = jax.random.split(key, self.max_steps)
+        return jax.lax.fori_loop(0, n, lambda j, x: step_j(rands[j], j, x), x)
 
     def meas_lpdf(self, y_curr, x_curr, theta):
         return dmeas(y_curr["y"], x_curr[5], theta)
@@ -204,6 +258,8 @@ shared = {
 }
 model = He10(
     step_jax if args.samplers == "jax" else step_pypomp,
+    max_steps=int(pad["dt"].shape[1]),
+    use_pypomp_samplers=(args.samplers == "pypomp"),
     nstep_fixed=int(inp.nstep[0]) if np.all(inp.nstep == inp.nstep[0]) else None,
 )
 
@@ -240,7 +296,13 @@ thetas = jnp.asarray(
 )
 units = jnp.asarray([u for i, r, u in tasks], dtype=jnp.int32)
 keys = jax.random.split(jax.random.key(args.seed), N)
-C = args.chunk if 0 < args.chunk < N else N
+if args.chunk > 0:
+    C = min(args.chunk, N)
+elif args.chunk == 0 and args.device == "gpu":
+    target = min(N, max(1, -(-PARTICLES_PER_BATCH // J)))
+    C = _even_batch(N, target) if target < N else N
+else:
+    C = N
 nb = -(-N // C)
 padn = nb * C - N
 if padn:
@@ -291,4 +353,5 @@ H.record(
         else "systematic every observation (diagnostic)"
     ),
     chunk=C,
+    rng=args.rng,
 )

@@ -16,31 +16,36 @@ one BLAS/OpenMP thread each.
     python bench_pypfilt.py --J 1000 --nthetas 3 --nreps 10 --procs 8 [--panel]
 """
 
+import copy
 import io
 import os
+import shutil
 import sys
 import tempfile
-import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import he10 as H  # noqa: E402
+import he10 as H
 
 H.single_thread_env()
 
 
 def add_args(p):
-    p.add_argument("--history-window", type=int, default=49, help="pypfilt filter.history_window (time units = steps)")
+    p.add_argument(
+        "--history-window",
+        type=int,
+        default=49,
+        help="pypfilt filter.history_window (time units = steps)",
+    )
 
 
 args = H.parse_args("pypfilt", add_args)
 
-import multiprocessing as mp  # noqa: E402
+import multiprocessing as mp
 
-import numpy as np  # noqa: E402
-import pypfilt  # noqa: E402
-
-import pypfilt_he10 as M  # noqa: E402
+import numpy as np
+import pypfilt
+import pypfilt_he10 as M
 
 inp = H.Inputs(args.panel, args.T)
 WORK = tempfile.mkdtemp(prefix="pfb_pypfilt_he10_")
@@ -50,8 +55,7 @@ for u in range(inp.U):
     path = os.path.join(WORK, f"obs-unit{u}.ssv")
     with open(path, "w") as f:
         f.write("time value\n")
-        for t, v in zip(obs_end, inp.ys[u]):
-            f.write(f"{int(t)} {float(v)!r}\n")
+        f.writelines(f"{int(t)} {float(v)!r}\n" for t, v in zip(obs_end, inp.ys[u]))
     OBS.append(path)
 
 
@@ -98,31 +102,61 @@ file = "{OBS[u]}"
 """
 
 
+# Parse one template Instance and load observation tables per unit once outside the timer,
+# so per-filter runs do not re-parse TOML or re-read .ssv files from disk.
+BASE_INST = []
+OBS_TABLES = []
+for u in range(inp.U):
+    (inst,) = list(pypfilt.load_instances(io.StringIO(toml(0, u, 1))))
+    BASE_INST.append(inst)
+    OBS_TABLES.append(inst.build_context().data["obs"])
+
+
 def run_one(task):
     i, r, u = task
-    seed = int(np.random.SeedSequence(H.task_seed(args.seed, i, r, u)).generate_state(1)[0] % 2**31)  # pypfilt wants int32
-    (inst,) = list(pypfilt.load_instances(io.StringIO(toml(i, u, seed))))
-    ctx = inst.build_context()
+    seed = int(
+        np.random.SeedSequence(H.task_seed(args.seed, i, r, u)).generate_state(1)[0]
+        % 2**31
+    )  # pypfilt wants int32
+    base = BASE_INST[u]
+    settings = copy.deepcopy(base.settings)
+    settings["filter"]["prng_seed"] = seed
+    settings["he10"]["theta"] = [float(v) for v in inp.thetas(args.nthetas)[i, u]]
+    inst = base._replace(settings=settings)
+    ctx = inst.build_context(obs_tables=OBS_TABLES[u])
     M.LOGLIK[0] = 0.0
     pypfilt.fit(ctx, filename=None)
     return M.LOGLIK[0]
 
 
-def run():
-    tasks = H.task_list(args.nthetas, args.nreps, inp.U)
-    if args.procs <= 1:
-        out = [run_one(t) for t in tasks]
-    else:
-        with mp.get_context("fork").Pool(args.procs) as pool:
-            out = pool.map(run_one, tasks, chunksize=1)
-    return np.array(out).reshape(args.nthetas, args.nreps, inp.U)
-
-
 if __name__ == "__main__":
-    ll, tm = H.timed_calls(run, args.calls)
+    tasks = H.task_list(args.nthetas, args.nreps, inp.U)
+    pool = mp.get_context("fork").Pool(args.procs) if args.procs > 1 else None
+    try:
+
+        def run():
+            out = (
+                pool.map(run_one, tasks, chunksize=1)
+                if pool
+                else [run_one(t) for t in tasks]
+            )
+            return np.array(out).reshape(args.nthetas, args.nreps, inp.U)
+
+        ll, tm = H.timed_calls(run, args.calls)
+    finally:
+        if pool:
+            pool.close()
+            pool.join()
+        shutil.rmtree(WORK, ignore_errors=True)
     cold, warm = tm.pop("cold_s"), tm.pop("warm_s", None)
     H.record(
-        args, "pypfilt", inp, ll, cold, warm, **tm,
+        args,
+        "pypfilt",
+        inp,
+        ll,
+        cold,
+        warm,
+        **tm,
         samplers="numpy Generator standard_gamma / poisson / binomial (exact)",
         dtype="float64",
         versions=H.versions("pypfilt", "numpy", "scipy"),
