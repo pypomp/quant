@@ -1,83 +1,53 @@
 # Particle filter libraries: pypomp vs pfjax, cuthbert, pydpf, particles, pypfilt
 
-Bootstrap particle filter log-likelihood on the same user-defined models in six Python
-libraries, for the Pypomp JMLR article.
+The bootstrap particle filter benchmark of the paper (Table 3), run in six Python libraries on
+the same four models: Dhaka cholera, London measles, the 4-town measles panel, and the S&P 500.
+Results are in [TABLE.md](TABLE.md) and `table.csv`, which the paper reads.
 
-| Library | Backend | Devices | Resampling used |
+| Library | Backend | Device | Resampling, every observation |
 |---|---|---|---|
-| pypomp | JAX | GPU, CPU | systematic, every step |
-| pfjax | JAX | GPU, CPU | multinomial (the only standard resampler it ships) |
-| cuthbert | JAX | GPU, CPU | systematic (`cuthbertlib.resampling.systematic`), every step |
-| pydpf | PyTorch | GPU, CPU | systematic |
-| particles | NumPy | CPU | systematic (`ESSrmin=1`) |
-| pypfilt | NumPy | CPU | `deterministic` (systematic), threshold 1 |
+| pypomp 1.4.0 | JAX | GPU | systematic |
+| pfjax 0.0.3rc1 at 5b52b50 | JAX | GPU | multinomial (the only resampler it ships) |
+| cuthbert 0.1.1 | JAX | GPU | systematic |
+| pydpf 1.2.3 | PyTorch, `torch.compile` | GPU | systematic |
+| particles 0.3 | NumPy | CPU | systematic |
+| pypfilt 0.8.7 | NumPy | CPU | systematic (`deterministic`) |
 
-cuthbert 0.1.1 (`cuthbert.smc.particle_filter.build_filter`, run by `cuthbert.filter`) lives in
-its own env, `.venv-ssm`, with the same JAX (0.12.0.1) as `.venv-jax`. Its model is three
-per-particle functions, `init_sample(key)`, `propagate_sample(key, x_prev, model_inputs)` and
-`log_potential(x_prev, x, model_inputs)`; they see neither theta nor the time, so each adapter
-builds the filter inside a function of theta (as cuthbert's own examples do) and passes the
-data, covariates and step sizes of each observation interval as that step's model inputs.
-cuthbert draws x0 with no weight and weights only after each propagation, so it targets
-p(y_1, ..., y_T) without the push-forward below. Its `init_prepare` and the first filter step
-split the same key, so with a random initial state, particle i's initial draw reuses the key of
-particle i-1's first propagation. That leaves every marginal and the likelihood estimate's
-mean unchanged; on the toy models (4,000 filters at J = 200 and 2,000) the logliks match
-pypomp's and an init sampler that splits its key first, and the ms models have deterministic
-initial states.
+## Layout
 
-dynamax 1.0.3 was looked at and left out. It has Kalman, extended and unscented Kalman,
-conditional-moments Gaussian, and HMM filters, plus a Rao-Blackwellised particle filter that
-only applies to switching linear-Gaussian models, but no particle filter for a user-written
-transition and measurement density, so it cannot run any of these models as a particle
-filter. Its Kalman filter would only reproduce the exact `lg` likelihood.
-
-## Models (`common.py`)
-
-- `lg`: 1-D linear Gaussian, T = 100, one process step per observation. The exact
-  log-likelihood (Kalman) is -184.111, which every library reproduces.
-- `sde`: log-scale logistic SDE, T = 100, 10 Euler-Maruyama substeps per observation,
-  Gaussian measurement. It has no closed form; all libraries agree on about -24.3.
-- `he10` (pypomp only, `bench_he10.py`): London measles, model 001b, 5,110 daily Euler
-  steps. It shows how much of the GPU time per Euler step is fixed overhead.
-
-Every model is written the way a user would write it in each library: per-particle
-`rproc` for pypomp (plus its `@vectorized` option), `BaseModel` for pfjax, the three
-per-particle functions for cuthbert, `pydpf.Module`s, `StateSpaceModel` for particles, and a
-scenario TOML for pypfilt. Libraries that observe the initial state (particles, pfjax, pydpf)
-get an initial sampler that pushes x0 one observation interval forward, so all of them target
-p(y_1, ..., y_T).
+- `models/<model>/`: `inputs.npz` (written by `export_inputs.py` from the pypomp model that
+  quant's timing tests use) and the model once per framework: `np_model.py` (particles,
+  pypfilt), `jax_model.py` (pfjax, cuthbert), `torch_model.py` (pydpf), and `pypomp_model.py`,
+  which builds quant's own pypomp model and checks that its data match `inputs.npz`.
+- `bench_<library>.py <model>`: one adapter per library. `harness.py` holds the workloads,
+  timing and result files.
+- `results/<model>/<cell>.json`: one file per table cell; `<cell>_check.json`: the loglik check.
 
 ## Running
 
 ```bash
-./setup_envs.sh          # .venv-jax (pypomp, pfjax, particles, pypfilt), .venv-torch (pydpf), .venv-ssm (cuthbert)
-./smoke.sh               # CPU correctness check at J = 2,000
-GPU=0 ./run_gpu.sh       # pypomp, pfjax, cuthbert, pydpf on one GPU; then He10
-./run_cpu.sh             # particles and pypfilt (CPU-only libraries), pinned to 4 cores
-GPU=0 ./run_exp.sh       # pypomp per-step overhead experiments (see below)
+sbatch setup_envs.sh                  # .venv-jax, .venv-torch, .venv-ssm
+sbatch run_gpu.sh <model> [cell ...]  # GPU libraries, one RTX Pro 6000 Blackwell
+sbatch run_cpu.sh [model ...]         # particles, pypfilt, one standard node
+python make_table.py                  # table.csv, TABLE.md
 ```
 
-Each (library, model, J, replicates) runs in its own process. The first call (which
-includes JIT compilation for JAX) and the median of 5 more calls go to
-`results/<backend>/results.jsonl`, along with the mean and sd of the log-likelihood.
-`PFB_REPS` sets how many filters run in parallel: vmapped parameter replicates in pypomp,
-`jax.vmap` in pfjax, the batch dimension in pydpf.
+Any adapter takes `--workload quick` for a smoke test (results go to `results/quick/`).
 
-## Overhead experiments (`run_exp.sh`)
+## Conventions
 
-`pypomp_substep_unroll_toggle.patch` adds a benchmark-only environment switch,
-`PYPOMP_SUBSTEP_UNROLL`, that fully unrolls the Euler-substep loop when the number of
-substeps is fixed. `run_exp.sh` compares stock pypomp against that switch, against XLA
-command buffers for while loops, against both together, and against the `unsafe_rbg` PRNG.
-
-## Caveats
-
-- Hardware: an RTX 3090 (consumer GPU, kevtan-linux), not the GPU used for the article's
-  other timings.
-- JAX and PyTorch run in float32; particles and pypfilt run in float64.
-- pfjax splits one PRNG key per particle with Python unpacking (`key, *subkeys = split(...)`),
-  which traces about two ops per particle (2,300 at J = 1,000; 64,000 at J = 30,000), so its
-  compile time grows with J (18 minutes at J = 10^6 on the 3090 box). `pfjax_keysplit_fix.patch`
-  adds an env switch, `PFJAX_FIX_KEYSPLIT=1`, that slices the key array instead; pfjax is
-  reported both as shipped and with that fix (`multinomial/keyfix`).
+- Every library targets p(y_1, ..., y_T): libraries that weight their initial state draw x0
+  and push it through the first observation interval first.
+- One process step per observation interval in every library; the interval's Euler steps
+  run inside it.
+- JAX and PyTorch run in float32, particles and pypfilt in float64.
+- The JAX libraries run all filters under `jit(vmap)`, in batches of about 3M particles on the
+  GPU (pypomp 1.4.0's batch size); pydpf runs them as its batch dimension.
+- Measles: pypomp draws with its inverse-CDF samplers. pfjax and cuthbert run twice, with
+  `jax.random`'s exact samplers (`pfjax`, `cuthbert`) and with pypomp's (`*_fast`, PR in the
+  paper). pydpf, particles and pypfilt use their framework's exact samplers.
+- Table times are the second call (compiled) and the first call (with compilation). For
+  particles and pypfilt, which run only on CPUs, the time is one filter on one core, times
+  the number of filters, divided by 36.
+- The loglik check runs every library on the same small workload and compares its mean loglik
+  with pypomp's (TABLE.md).
