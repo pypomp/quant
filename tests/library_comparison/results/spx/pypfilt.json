@@ -1,0 +1,26 @@
+{
+ "cell": "pypfilt",
+ "lib": "pypfilt",
+ "model": "spx",
+ "workload": "table",
+ "device": "cpu",
+ "J": 1000,
+ "nthetas": 1,
+ "nreps": 1,
+ "cold_s": 6.8169,
+ "warm_s": 6.7612,
+ "loglik": [
+  [
+   10863.719
+  ]
+ ],
+ "versions": {
+  "pypfilt": "0.8.7",
+  "numpy": "2.5.5",
+  "scipy": "1.18.1"
+ },
+ "host": "gl3352.arc-ts.umich.edu",
+ "python": "3.14.7",
+ "when": "2026-11-23T23:27:26+00:00",
+ "procs": 1
+}

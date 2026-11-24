@@ -1,0 +1,26 @@
+{
+ "cell": "particles",
+ "lib": "particles",
+ "model": "panel_measles",
+ "workload": "table",
+ "device": "cpu",
+ "J": 5000,
+ "nthetas": 1,
+ "nreps": 1,
+ "cold_s": 60.6892,
+ "warm_s": 60.3767,
+ "loglik": [
+  [
+   -13266.858
+  ]
+ ],
+ "versions": {
+  "particles": "0.3",
+  "numpy": "2.5.5",
+  "scipy": "1.18.1"
+ },
+ "host": "gl3352.arc-ts.umich.edu",
+ "python": "3.14.7",
+ "when": "2026-11-23T23:11:32+00:00",
+ "procs": 1
+}
