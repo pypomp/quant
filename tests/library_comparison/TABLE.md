@@ -16,7 +16,9 @@ one filter's time on one core, times the number of filters, over 36 cores.
 
 Median loglik over 50 filters at J = 1000, for each of the first 3 starting points.
 Medians should agree across libraries to within Monte Carlo error. pfjax resamples
-multinomially, which has higher variance than the systematic resampling of the others.
+multinomially, which has higher variance than the systematic resampling of the others;
+this is why its medians run low on the measles panel. A pfjax run with systematic
+resampling agreed with pypomp on London measles.
 A library fails if any filter returned a non-finite loglik.
 
 ### Cholera, Dhaka

@@ -128,7 +128,9 @@ def main():
         "",
         f"Median loglik over {R} filters at J = {J}, for each of the first {n} starting points.",
         "Medians should agree across libraries to within Monte Carlo error. pfjax resamples",
-        "multinomially, which has higher variance than the systematic resampling of the others.",
+        "multinomially, which has higher variance than the systematic resampling of the others;",
+        "this is why its medians run low on the measles panel. A pfjax run with systematic",
+        "resampling agreed with pypomp on London measles.",
         "A library fails if any filter returned a non-finite loglik.",
     ]
     for model, label in MODELS.items():
