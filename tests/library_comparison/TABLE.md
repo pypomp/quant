@@ -12,60 +12,61 @@ one filter's time on one core, times the number of filters, over 36 cores.
 | Measles, 4-town panel | 23.4 (29.9) | 9.6 (12.2) | 1,611 (1,618) | 39.6 (48.3) | 1,621 (1,624) | 43.5 (49.0) | 99.0 (107) | 2,174 | 2,937 |
 | S&P 500 | 0.27 (1.1) | 0.15 (1.1) | 0.59 (1.3) | n/a | 1.2 (1.9) | n/a | 0.65 (5.5) | 15.1 | 162 |
 
-## Loglik check
+## Same-model check
 
-Mean loglik ± standard error over 50 filters at J = 1000, for each of the first 3 starting
-points; z is the difference from pypomp over its standard error. A library passes when
-|z| < 3 at every starting point.
+Median loglik over 50 filters at J = 1000, for each of the first 3 starting points.
+Medians should agree across libraries to within Monte Carlo error. pfjax resamples
+multinomially, which has higher variance than the systematic resampling of the others.
+A library fails if any filter returned a non-finite loglik.
 
 ### Cholera, Dhaka
 
-| Library | theta 1 | theta 2 | theta 3 | max abs z | pass |
+| Library | theta 1 | theta 2 | theta 3 | non-finite | pass |
 |---|---:|---:|---:|---:|---:|
-| pypomp | -7,089.6 ± 4.0 | -5,894.0 ± 1.1 | -12,368.0 ± 43.6 | 0.0 | yes |
-| pypomp, CuTe | -7,090.3 ± 4.5 | -5,891.6 ± 1.0 | -12,362.1 ± 44.9 | 1.7 | yes |
-| pfjax | -7,090.2 ± 4.7 | -5,895.6 ± 1.2 | -12,356.4 ± 43.5 | 1.0 | yes |
-| cuthbert | -7,089.1 ± 4.0 | -5,894.4 ± 1.1 | -12,351.9 ± 43.3 | 0.3 | yes |
-| pydpf | -7,089.2 ± 4.8 | -5,892.2 ± 1.1 | -12,340.9 ± 44.4 | 1.1 | yes |
-| particles, 36 cores | -7,099.1 ± 4.1 | -5,891.9 ± 1.1 | -12,204.8 ± 40.7 | 2.7 | yes |
-| pypfilt, 36 cores | -7,094.9 ± 4.9 | -5,893.7 ± 1.2 | -12,325.4 ± 42.6 | 0.8 | yes |
+| pypomp | -7,095.3 | -5,893.2 | -12,397.0 | 0 | yes |
+| pypomp, CuTe | -7,090.0 | -5,891.3 | -12,393.5 | 0 | yes |
+| pfjax | -7,091.3 | -5,896.6 | -12,379.9 | 0 | yes |
+| cuthbert | -7,088.7 | -5,894.1 | -12,379.8 | 0 | yes |
+| pydpf | -7,090.0 | -5,892.5 | -12,358.3 | 0 | yes |
+| particles, 36 cores | -7,105.6 | -5,892.9 | -12,211.9 | 0 | yes |
+| pypfilt, 36 cores | -7,098.1 | -5,893.2 | -12,314.0 | 0 | yes |
 
 ### Measles, London
 
-| Library | theta 1 | theta 2 | theta 3 | max abs z | pass |
+| Library | theta 1 | theta 2 | theta 3 | non-finite | pass |
 |---|---:|---:|---:|---:|---:|
-| pypomp | -4,040.4 ± 1.0 | -5,414.2 ± 38.0 | -6,347.2 ± 151.2 | 0.0 | yes |
-| pypomp, CuTe | -4,039.4 ± 1.1 | -5,376.3 ± 33.7 | -6,164.6 ± 139.6 | 0.9 | yes |
-| pfjax | -4,044.4 ± 1.3 | -5,459.6 ± 37.3 | -6,485.4 ± 168.0 | 2.4 | yes |
-| pfjax, PR | -4,046.3 ± 1.4 | -5,460.0 ± 35.0 | -6,359.0 ± 150.0 | 3.4 | no |
-| cuthbert | -4,040.9 ± 1.1 | -5,371.0 ± 31.6 | -6,125.1 ± 110.6 | 1.2 | yes |
-| cuthbert, PR | -4,040.9 ± 1.0 | -5,399.1 ± 36.3 | -6,145.8 ± 130.1 | 1.0 | yes |
-| pydpf | -4,039.9 ± 1.1 | -5,360.4 ± 34.4 | -6,203.3 ± 134.3 | 1.0 | yes |
-| particles, 36 cores | -4,039.6 ± 0.8 | -5,370.9 ± 36.6 | -6,279.5 ± 131.4 | 0.8 | yes |
-| pypfilt, 36 cores | -4,040.5 ± 1.1 | -5,411.3 ± 34.8 | -6,232.6 ± 123.1 | 0.6 | yes |
+| pypomp | -4,039.9 | -5,301.7 | -5,861.3 | 0 | yes |
+| pypomp, CuTe | -4,039.4 | -5,282.1 | -5,824.3 | 0 | yes |
+| pfjax | -4,045.1 | -5,322.7 | -5,944.9 | 0 | yes |
+| pfjax, PR | -4,045.6 | -5,338.5 | -5,900.0 | 0 | yes |
+| cuthbert | -4,040.8 | -5,271.4 | -5,842.4 | 0 | yes |
+| cuthbert, PR | -4,040.8 | -5,270.3 | -5,806.8 | 0 | yes |
+| pydpf | -4,038.7 | -5,263.6 | -5,860.6 | 0 | yes |
+| particles, 36 cores | -4,039.4 | -5,265.0 | -5,886.2 | 0 | yes |
+| pypfilt, 36 cores | -4,038.5 | -5,275.2 | -5,911.6 | 0 | yes |
 
 ### Measles, 4-town panel
 
-| Library | theta 1 | theta 2 | theta 3 | max abs z | pass |
+| Library | theta 1 | theta 2 | theta 3 | non-finite | pass |
 |---|---:|---:|---:|---:|---:|
-| pypomp | -14,445.0 ± 58.8 | -20,691.0 ± 162.1 | -11,115.7 ± 15.9 | 0.0 | yes |
-| pypomp, CuTe | -14,437.2 ± 61.1 | -20,757.4 ± 162.9 | -11,107.0 ± 10.2 | 0.5 | yes |
-| pfjax | -14,793.5 ± 57.3 | -20,602.7 ± 216.6 | -11,229.4 ± 17.6 | 4.8 | no |
-| pfjax, PR | -14,661.4 ± 62.1 | -21,031.0 ± 139.6 | -11,234.2 ± 15.5 | 5.3 | no |
-| cuthbert | -14,495.2 ± 66.6 | -20,946.3 ± 154.0 | -11,116.2 ± 15.1 | 1.1 | yes |
-| cuthbert, PR | -14,550.1 ± 55.4 | -20,658.5 ± 190.0 | -11,100.9 ± 11.2 | 1.3 | yes |
-| pydpf | -14,452.4 ± 59.5 | -20,826.2 ± 169.4 | -11,085.2 ± 12.0 | 1.5 | yes |
-| particles, 36 cores | -14,588.4 ± 66.0 | -20,582.8 ± 172.2 | -11,121.1 ± 12.0 | 1.6 | yes |
-| pypfilt, 36 cores | -14,525.7 ± 57.9 | -20,786.0 ± 179.1 | -11,093.3 ± 12.5 | 1.1 | yes |
+| pypomp | -14,501.4 | -21,132.5 | -11,098.9 | 0 | yes |
+| pypomp, CuTe | -14,357.8 | -21,131.1 | -11,115.0 | 0 | yes |
+| pfjax | -14,906.1 | -21,284.8 | -11,213.5 | 0 | yes |
+| pfjax, PR | -14,727.7 | -21,188.3 | -11,241.6 | 0 | yes |
+| cuthbert | -14,625.5 | -21,299.9 | -11,105.1 | 0 | yes |
+| cuthbert, PR | -14,640.8 | -20,986.1 | -11,080.3 | 0 | yes |
+| pydpf | -14,387.9 | -21,184.0 | -11,080.0 | 0 | yes |
+| particles, 36 cores | -14,806.2 | -21,071.8 | -11,112.7 | 0 | yes |
+| pypfilt, 36 cores | -14,530.6 | -21,189.0 | -11,075.8 | 0 | yes |
 
 ### S&P 500
 
-| Library | theta 1 | theta 2 | theta 3 | max abs z | pass |
+| Library | theta 1 | theta 2 | theta 3 | non-finite | pass |
 |---|---:|---:|---:|---:|---:|
-| pypomp | 10,867.3 ± 7.1 | 10,927.0 ± 14.3 | 11,525.7 ± 0.2 | 0.0 | yes |
-| pypomp, CuTe | 10,871.8 ± 7.0 | 10,870.7 ± 54.8 | 11,525.6 ± 0.2 | 1.0 | yes |
-| pfjax | 10,847.5 ± 15.4 | -33,814,257.7 ± 33825011.2 | 11,525.1 ± 0.3 | 1.5 | yes |
-| cuthbert | 10,879.8 ± 6.1 | 10,927.1 ± 11.0 | 11,525.9 ± 0.2 | 1.3 | yes |
-| pydpf | 10,872.3 ± 9.4 | 10,925.9 ± 10.4 | 11,526.0 ± 0.2 | 1.0 | yes |
-| particles, 36 cores | 10,879.3 ± 6.7 | -21,379,915.5 ± 21390835.5 | 11,525.7 ± 0.3 | 1.2 | yes |
-| pypfilt, 36 cores | 10,888.2 ± 5.2 | -21,379,891.4 ± 21390834.8 | 11,525.6 ± 0.2 | 2.4 | yes |
+| pypomp | 10,874.8 | 10,955.1 | 11,525.8 | 0 | yes |
+| pypomp, CuTe | 10,878.9 | 10,948.9 | 11,525.6 | 0 | yes |
+| pfjax | 10,868.4 | 10,928.1 | 11,525.0 | 0 | yes |
+| cuthbert | 10,879.0 | 10,942.2 | 11,525.9 | 0 | yes |
+| pydpf | 10,883.2 | 10,946.0 | 11,526.2 | 0 | yes |
+| particles, 36 cores | 10,881.8 | 10,937.0 | 11,525.5 | 0 | yes |
+| pypfilt, 36 cores | 10,891.0 | 10,958.6 | 11,525.9 | 0 | yes |

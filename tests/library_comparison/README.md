@@ -49,5 +49,5 @@ Any adapter takes `--workload quick` for a smoke test (results go to `results/qu
 - Table times are the second call (compiled) and the first call (with compilation). For
   particles and pypfilt, which run only on CPUs, the time is one filter on one core, times
   the number of filters, divided by 36.
-- The loglik check runs every library on the same small workload and compares its mean loglik
-  with pypomp's (TABLE.md).
+- The same-model check runs every library on the same small workload and reports its median
+  loglik (TABLE.md), to confirm that all libraries filter the same model.
