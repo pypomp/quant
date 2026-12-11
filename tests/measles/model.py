@@ -158,6 +158,38 @@ def measles_jax(theta, unit="London"):
     return apply_backend(obj)
 
 
+def measles_jax_approx(theta, unit="London"):
+    """Model 001b with JAX approximate Poisson and Gamma samplers.
+
+    Identical to ``measles(unit, theta, model="001b")`` except ``dw`` and
+    ``births`` use ``jax.random.gamma(..., method="approximate")`` and
+    ``jax.random.poisson(..., method="approximate")`` while keeping pypomp's
+    fast binomial exits.
+    """
+    import model_001b_jax_approx as mja
+    from pypomp.core.par_trans import ParTrans
+    from pypomp.core.pomp import Pomp
+    from utils import apply_backend
+
+    base = pp.models.UKMeasles.pomp(unit=unit, theta=theta, model="001b", clean=False)
+    obj = Pomp(
+        ys=base.ys,
+        theta=theta,
+        covars=base.covars,
+        t0=base.t0,
+        nstep=None,
+        dt=1 / 365.25,
+        accumvars=mja.accumvars,
+        statenames=mja.statenames,
+        rinit=mja.rinit,
+        rproc=mja.rproc,
+        dmeas=mja.dmeas,
+        rmeas=mja.rmeas,
+        par_trans=ParTrans(to_est=mja.to_est, from_est=mja.from_est),
+    )
+    return apply_backend(obj)
+
+
 def measles_continuous(theta, unit="London"):
     """The continuous-time variant, used by `algorithms/`.
 

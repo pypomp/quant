@@ -66,78 +66,78 @@
     "measles": {
       "verdict": "PASS",
       "run_level": 4,
-      "pypomp_version": "1.4.0",
+      "pypomp_version": "1.5.0rc1",
       "checks": [
         {
           "check": "Mean log-likelihood",
           "compared": "Halesworth: pypomp (64-bit) vs R pomp",
-          "result": "difference -0.004 nats (SE 0.024), z = -0.15",
+          "result": "difference +0.022 nats (SE 0.024), z = +0.93",
           "verdict": "PASS"
         },
         {
           "check": "Distribution (KS)",
           "compared": "Halesworth: pypomp (64-bit) vs R pomp",
-          "result": "D = 0.0161, p = 0.739",
+          "result": "D = 0.0200, p = 0.468",
           "verdict": "PASS"
         },
         {
           "check": "Mean log-likelihood",
           "compared": "London: pypomp (64-bit) vs R pomp",
-          "result": "difference -0.022 nats (SE 0.030), z = -0.74",
+          "result": "difference +0.024 nats (SE 0.030), z = +0.80",
           "verdict": "PASS"
         },
         {
           "check": "Distribution (KS)",
           "compared": "London: pypomp (64-bit) vs R pomp",
-          "result": "D = 0.0219, p = 0.351",
+          "result": "D = 0.0136, p = 0.893",
           "verdict": "PASS"
         },
         {
           "check": "Mean log-likelihood",
           "compared": "Halesworth: pypomp (32-bit) vs R pomp",
-          "result": "difference +0.025 nats (SE 0.024), z = +1.04",
+          "result": "difference +0.005 nats (SE 0.024), z = +0.19",
           "verdict": "info"
         },
         {
           "check": "Distribution (KS)",
           "compared": "Halesworth: pypomp (32-bit) vs R pomp",
-          "result": "D = 0.0208, p = 0.415",
+          "result": "D = 0.0136, p = 0.893",
           "verdict": "info"
         },
         {
           "check": "Mean log-likelihood",
           "compared": "London: pypomp (32-bit) vs R pomp",
-          "result": "difference -0.162 nats (SE 0.030), z = -5.34",
+          "result": "difference -0.188 nats (SE 0.031), z = -6.16",
           "verdict": "info"
         },
         {
           "check": "Distribution (KS)",
           "compared": "London: pypomp (32-bit) vs R pomp",
-          "result": "D = 0.0631, p = 1.21e-06",
+          "result": "D = 0.0614, p = 2.55e-06",
           "verdict": "info"
         },
         {
           "check": "Mean log-likelihood",
           "compared": "Halesworth: pypomp (32-bit, CuTe philox) vs R pomp",
-          "result": "difference -0.031 nats (SE 0.024), z = -1.29",
+          "result": "difference -0.035 nats (SE 0.024), z = -1.44",
           "verdict": "info"
         },
         {
           "check": "Distribution (KS)",
           "compared": "Halesworth: pypomp (32-bit, CuTe philox) vs R pomp",
-          "result": "D = 0.0208, p = 0.415",
+          "result": "D = 0.0225, p = 0.322",
           "verdict": "info"
         },
         {
           "check": "Mean log-likelihood",
           "compared": "London: pypomp (32-bit, CuTe philox) vs R pomp",
-          "result": "difference -0.169 nats (SE 0.030), z = -5.61",
+          "result": "difference -0.128 nats (SE 0.030), z = -4.24",
           "verdict": "info"
         },
         {
           "check": "Distribution (KS)",
           "compared": "London: pypomp (32-bit, CuTe philox) vs R pomp",
-          "result": "D = 0.0592, p = 6.69e-06",
+          "result": "D = 0.0550, p = 3.71e-05",
           "verdict": "info"
         }
       ]

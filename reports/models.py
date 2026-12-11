@@ -84,8 +84,10 @@ MODELS = {
             "arms": {
                 "R pomp (36 cores)": "R",
                 "pypomp (GPU)": "gpu",
+                "pypomp (GPU, JAX approx)": "gpu_jax_approx",
                 "pypomp (GPU, JAX samplers)": "gpu_jax",
                 "pypomp (GPU, CuTe philox)": "gpu_cute",
+                "pypomp (GPU, JAX approx, CuTe philox)": "gpu_jax_approx_cute",
                 "pypomp (CPU, 36 cores)": "cpu",
             },
         },
@@ -93,7 +95,9 @@ MODELS = {
             "dir": "tests/measles/scaling/results",
             "arms": {
                 "pypomp (GPU)": "gpu",
+                "pypomp (GPU, JAX approx)": "gpu_jax_approx",
                 "pypomp (GPU, CuTe philox)": "gpu_cute",
+                "pypomp (GPU, JAX approx, CuTe philox)": "gpu_jax_approx_cute",
             },
         },
     },

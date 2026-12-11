@@ -51,6 +51,44 @@ Compared against results/R/pfilter_logliks.csv, which pomp computes in double.
 #         sbatch_args: { time: "00:15:00" }
 #       4:
 #         sbatch_args: { time: "00:30:00" }
+#   f32_jax_approx:
+#     sbatch_args:
+#       job-name: "measles loglik (32-bit, jax approx)"
+#       output: "results/f32_jax_approx/logs/slurm-%j.out"
+#     env:
+#       USE_64BIT: "false"
+#       SAMPLERS: "jax_approx"
+#     run_levels:
+#       1:
+#         sbatch_args: { time: "00:04:00" }
+#       2:
+#         sbatch_args: { time: "00:15:00" }
+#       3:
+#         sbatch_args: { time: "00:15:00" }
+#       4:
+#         sbatch_args: { time: "00:15:00" }
+#   f32_jax_approx_cute:
+#     sbatch_args:
+#       job-name: "measles loglik (32-bit, jax approx cute)"
+#       partition: gpu-rtx6000
+#       gpus: "rtx_pro_6000_blackwell:1"
+#       cpus-per-gpu: 1
+#       mem: 16GB
+#       output: "results/f32_jax_approx_cute/logs/slurm-%j.out"
+#     env:
+#       USE_64BIT: "false"
+#       SAMPLERS: "jax_approx"
+#       BACKEND: "cute"
+#       CUTE_RNG: "philox"
+#     run_levels:
+#       1:
+#         sbatch_args: { time: "00:06:00" }
+#       2:
+#         sbatch_args: { time: "00:15:00" }
+#       3:
+#         sbatch_args: { time: "00:15:00" }
+#       4:
+#         sbatch_args: { time: "00:20:00" }
 #   f64:
 #     sbatch_args:
 #       job-name: "measles loglik (64-bit)"
@@ -66,6 +104,22 @@ Compared against results/R/pfilter_logliks.csv, which pomp computes in double.
 #         sbatch_args: { time: "00:15:00" }
 #       4:
 #         sbatch_args: { time: "04:00:00" }
+#   f64_jax_approx:
+#     sbatch_args:
+#       job-name: "measles loglik (64-bit, jax approx)"
+#       output: "results/f64_jax_approx/logs/slurm-%j.out"
+#     env:
+#       USE_64BIT: "true"
+#       SAMPLERS: "jax_approx"
+#     run_levels:
+#       1:
+#         sbatch_args: { time: "00:04:00" }
+#       2:
+#         sbatch_args: { time: "00:15:00" }
+#       3:
+#         sbatch_args: { time: "00:15:00" }
+#       4:
+#         sbatch_args: { time: "01:00:00" }
 # --- END SLURM CONFIG ---
 
 import os
@@ -95,8 +149,12 @@ if USE_64BIT:
 import model
 from utils import backend_suffix, pfilter_logliks_frame, save_run_multi
 
+SAMPLERS = os.environ.get("SAMPLERS", "fast").lower()
+if SAMPLERS not in ("fast", "jax_approx"):
+    raise ValueError(f"SAMPLERS must be 'fast' or 'jax_approx', got {SAMPLERS!r}")
+
 print(jax.devices())
-print(f"Precision: {'64-bit' if USE_64BIT else '32-bit'}")
+print(f"Precision: {'64-bit' if USE_64BIT else '32-bit'}, samplers: {SAMPLERS}")
 
 RUN_LEVEL = int(os.environ.get("RUN_LEVEL", "1"))
 print(f"Running at level {RUN_LEVEL}")
@@ -113,7 +171,10 @@ loglik_frames = []
 started = time.time()
 for unit in model.UNITS:
     print(f"unit {unit}: {NREPS_EVAL} pfilters with J={NP_EVAL}", flush=True)
-    obj = model.measles(unit, theta=model.mle_theta(unit))
+    if SAMPLERS == "jax_approx":
+        obj = model.measles_jax_approx(model.mle_theta(unit), unit=unit)
+    else:
+        obj = model.measles(unit, theta=model.mle_theta(unit))
 
     key, subkey = jax.random.split(key)
     obj.pfilter(J=NP_EVAL, reps=NREPS_EVAL, key=subkey)
@@ -127,7 +188,10 @@ for unit in model.UNITS:
 
 execution_time = time.time() - started
 
-out_dir = os.path.join("results", ("f64" if USE_64BIT else "f32") + backend_suffix())
+sampler_suffix = "" if SAMPLERS == "fast" else f"_{SAMPLERS}"
+out_dir = os.path.join(
+    "results", ("f64" if USE_64BIT else "f32") + sampler_suffix + backend_suffix()
+)
 
 save_run_multi(
     objs,
@@ -137,6 +201,7 @@ save_run_multi(
         "model": "measles",
         "RUN_LEVEL": RUN_LEVEL,
         "USE_64BIT": USE_64BIT,
+        "SAMPLERS": SAMPLERS,
         "MAIN_SEED": model.MAIN_SEED,
         "UNITS": model.UNITS,
         "NP_EVAL": NP_EVAL,

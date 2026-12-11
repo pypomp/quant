@@ -30,7 +30,9 @@ from plotnine import (
     guides,
     labs,
     position_dodge,
+    scale_shape_manual,
     scale_y_log10,
+    theme,
 )
 
 ru.nav_bar("timing")
@@ -47,7 +49,7 @@ panel iterated filtering (MPIF) in place of IF2.
 |---|---|
 | SPX | The stochastic volatility model of @sun2024. Draws few random variates and takes a single `rproc` step per observation. |
 | Dhaka cholera | A lightweight state transition run for 20 Euler steps per observation. Both implementations start from the same parameter vectors (`tests/dacca/starting_parameters.csv`). |
-| Measles | London: 365 Euler steps per year across 14 years of weekly data, drawing 8 random variates per step (1 Poisson, 1 gamma, 6 binomial). Also compares the fast samplers in `pypomp.random` with stock `jax.random` samplers on the GPU. |
+| Measles | London: 365 Euler steps per year across 14 years of weekly data, drawing 8 random variates per step (1 Poisson, 1 gamma, 6 binomial). Also compares the fast samplers in `pypomp.random` with stock `jax.random` samplers and with `jax.random`'s approximate Poisson and gamma samplers on the GPU. |
 | Panel measles | London, Halesworth, Hastings and Cardiff, with shared and unit-specific parameters. |
 
 Speedup and throughput use the cold-start particle filter (`pfilter_cold`),
@@ -78,7 +80,7 @@ ru.show_missing(runs)
   - Measles: `pypomp`'s throughput on GPU with the fast samplers should be
     thousands of times that of R `pomp` on one core, and the fast-sampler GPU
     run should be substantially faster than the stock JAX sampler GPU run. We
-    set no expectation for the CPU run.
+    set no expectation for the CPU run or the JAX approximate samplers.
   - Panel measles: `pypomp`'s throughput on GPU should be thousands of times
     that of R `panelPomp` on one core.
 
@@ -86,15 +88,19 @@ ru.show_missing(runs)
 
 ## Throughput
 
+Native samplers are `pomp`'s for R and `pypomp.random` for `pypomp`.
+
 ```{python Throughput plot}
 #| fig-width: 10
-#| fig-height: 4.5
-CONFIG = {
-    "R": "R",
-    "gpu": "pypomp (GPU)",
-    "gpu_jax": "pypomp (GPU, JAX samplers)",
-    "gpu_cute": "pypomp (GPU, CuTe philox)",
-    "cpu": "pypomp (CPU, 36 cores)",
+#| fig-height: 5.5
+ARMS = {
+    "R": ("R", "Native"),
+    "gpu": ("pypomp (GPU)", "Native"),
+    "gpu_jax_approx": ("pypomp (GPU)", "JAX approximate"),
+    "gpu_jax": ("pypomp (GPU)", "JAX stock"),
+    "gpu_cute": ("pypomp (GPU, CuTe philox)", "Native"),
+    "gpu_jax_approx_cute": ("pypomp (GPU, CuTe philox)", "JAX approximate"),
+    "cpu": ("pypomp (CPU, 36 cores)", "Native"),
 }
 frames = []
 for m, df in tables.items():
@@ -103,7 +109,7 @@ for m, df in tables.items():
         pd.DataFrame(
             {
                 "Model": ru.MODELS[m]["label"],
-                "Configuration": df["Configuration"].map(lambda c: CONFIG[arms[c]]),
+                "arm": df["Configuration"].map(arms),
                 "throughput": pd.to_numeric(
                     df["Throughput (vs 1 R CPU core)"].str.rstrip("x"), errors="coerce"
                 ),
@@ -111,13 +117,21 @@ for m, df in tables.items():
         )
     )
 tp = pd.concat(frames, ignore_index=True).dropna()
+tp = tp[tp["arm"].isin(ARMS)]
 tp["Model"] = pd.Categorical(tp["Model"], categories=tp["Model"].unique()[::-1])
-tp["Configuration"] = pd.Categorical(tp["Configuration"], categories=list(CONFIG.values()))
+tp["Configuration"] = pd.Categorical(
+    tp["arm"].map(lambda a: ARMS[a][0]), categories=list(dict.fromkeys(v[0] for v in ARMS.values()))
+)
+tp["Samplers"] = pd.Categorical(
+    tp["arm"].map(lambda a: ARMS[a][1]), categories=["Native", "JAX approximate", "JAX stock"]
+)
+tp["arm"] = pd.Categorical(tp["arm"], categories=list(ARMS)[::-1])
 
 (
-    ggplot(tp, aes(x="Model", y="throughput", color="Configuration"))
-    + geom_point(size=4, position=position_dodge(width=0.5))
+    ggplot(tp, aes(x="Model", y="throughput", color="Configuration", shape="Samplers", group="arm"))
+    + geom_point(size=4, position=position_dodge(width=0.7))
     + scale_y_log10()
+    + scale_shape_manual(values={"Native": "o", "JAX approximate": "^", "JAX stock": "s"})
     + coord_flip()
     + labs(
         title="Throughput relative to one R CPU core",
@@ -125,10 +139,12 @@ tp["Configuration"] = pd.Categorical(tp["Configuration"], categories=list(CONFIG
         x="",
         y="Throughput (× one R core)",
         color="Configuration",
+        shape="Samplers",
     )
     + guides(color=guide_legend(nrow=2))
     + ru.scale_color_premium()
     + ru.theme_premium
+    + theme(legend_box="vertical")
 )
 ```
 

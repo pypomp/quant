@@ -52,6 +52,46 @@ All four start from the same committed parameter vectors
 #         sbatch_args: { time: "00:45:00" }
 #       4:
 #         sbatch_args: { time: "01:00:00" }
+#   gpu_jax_approx:
+#     sbatch_args:
+#       job-name: "measles timing (gpu, jax approx)"
+#       partition: gpu-rtx6000
+#       gpus: "rtx_pro_6000_blackwell:1"
+#       cpus-per-gpu: 1
+#       mem: 6GB
+#       output: "results/gpu_jax_approx/logs/slurm-%j.out"
+#     env:
+#       SAMPLERS: "jax_approx"
+#     run_levels:
+#       1:
+#         sbatch_args: { time: "00:02:00" }
+#       2:
+#         sbatch_args: { time: "00:05:00" }
+#       3:
+#         sbatch_args: { time: "00:05:00" }
+#       4:
+#         sbatch_args: { time: "00:08:00" }
+#   gpu_jax_approx_cute:
+#     sbatch_args:
+#       job-name: "measles timing (gpu, jax approx cute)"
+#       partition: gpu-rtx6000
+#       gpus: "rtx_pro_6000_blackwell:1"
+#       cpus-per-gpu: 1
+#       mem: 16GB
+#       output: "results/gpu_jax_approx_cute/logs/slurm-%j.out"
+#     env:
+#       SAMPLERS: "jax_approx"
+#       BACKEND: "cute"
+#       CUTE_RNG: "philox"
+#     run_levels:
+#       1:
+#         sbatch_args: { time: "00:06:00" }
+#       2:
+#         sbatch_args: { time: "00:12:00" }
+#       3:
+#         sbatch_args: { time: "00:15:00" }
+#       4:
+#         sbatch_args: { time: "00:15:00" }
 #   gpu_cute:
 #     sbatch_args:
 #       job-name: "measles timing (gpu, cute)"
@@ -126,8 +166,10 @@ print(jax.devices())
 print("Using CPU:", USE_CPU)
 
 SAMPLERS = os.environ.get("SAMPLERS", "fast").lower()
-if SAMPLERS not in ("fast", "jax"):
-    raise ValueError(f"SAMPLERS must be 'fast' or 'jax', got {SAMPLERS!r}")
+if SAMPLERS not in ("fast", "jax", "jax_approx"):
+    raise ValueError(
+        f"SAMPLERS must be 'fast', 'jax', or 'jax_approx', got {SAMPLERS!r}"
+    )
 
 RUN_LEVEL = int(os.environ.get("RUN_LEVEL", "1"))
 print(f"Running {SAMPLERS} samplers at level {RUN_LEVEL}")
@@ -146,6 +188,8 @@ starts = model.fixed_starts(NSTARTS)
 
 if SAMPLERS == "jax":
     measles_obj = model.measles_jax(starts, unit=UNIT)
+elif SAMPLERS == "jax_approx":
+    measles_obj = model.measles_jax_approx(starts, unit=UNIT)
 else:
     measles_obj = model.measles(UNIT, theta=starts)
 
@@ -178,9 +222,8 @@ timed(
 timed("pfilter_warm", lambda: measles_obj.pfilter(J=NP, reps=NREPS))
 
 platform = jax.devices()[0].platform
-out_dir = os.path.join(
-    "results", (f"{platform}_jax" if SAMPLERS == "jax" else platform) + backend_suffix()
-)
+sampler_suffix = "" if SAMPLERS == "fast" else f"_{SAMPLERS}"
+out_dir = os.path.join("results", platform + sampler_suffix + backend_suffix())
 os.makedirs(out_dir, exist_ok=True)
 
 timings_df = pd.DataFrame(timings)

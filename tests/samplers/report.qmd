@@ -1,6 +1,6 @@
 ---
 title: "Fast samplers"
-subtitle: "Speed and accuracy of `pypomp.random` against `jax.random` and `scipy.stats`"
+subtitle: "Speed and accuracy of each `pypomp.random` sampler method against `jax.random` and `scipy.stats`"
 date: now
 format:
   html:
@@ -18,10 +18,12 @@ format:
 engine: jupyter
 ---
 
-Compares `fast_poisson`, `fast_binomial`, `fast_gamma` and `fast_nbinomial`
-with `jax.random` (or SciPy for the negative binomial, which JAX lacks).
-Results come from `run.py`: one speed job each on GPU and CPU, and one
-accuracy job on CPU.
+Compares every method of `fast_poisson` (`rational`, `giles`), `fast_binomial`
+(`rational`, `normal`) and `fast_gamma` (`rational`, `temme`), and
+`fast_nbinomial`, with `jax.random` (`method='exact'` and, for Poisson and
+Gamma, `method='approximate'`), or with SciPy for the negative binomial, which
+JAX lacks. Results come from `run.py`: speed jobs on GPU with XLA, on GPU with
+CuTe, and on CPU, and an accuracy job on CPU.
 
 ```{python}
 #| label: setup
@@ -34,14 +36,20 @@ import sys
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from IPython.display import HTML, Markdown, display
 
 sys.path.append("..")
 import checks
 
 DISTS = ["poisson", "binomial", "gamma", "nbinomial"]
 TITLES = dict(poisson="Poisson", binomial="Binomial", gamma="Gamma", nbinomial="Negative binomial")
-PP, REF = "C0", "C1"
+SAMPLER_ORDER = [
+    "pypomp rational", "pypomp giles", "pypomp normal", "pypomp temme", "pypomp",
+    "jax approx", "jax exact", "exact (float32 u)",
+]
+COLORS = {
+    "pypomp rational": "C0", "pypomp giles": "C2", "pypomp normal": "C2", "pypomp temme": "C2",
+    "pypomp": "C0", "jax approx": "C1", "jax exact": "C3", "exact (float32 u)": "grey",
+}
 plt.rcParams.update({"font.size": 9, "axes.titlesize": 9, "legend.fontsize": 7})
 
 
@@ -54,27 +62,38 @@ def latest(prefix):
         return json.load(f)
 
 
-runs = {"GPU speed": latest("speed_gpu"), "CPU speed": latest("speed_cpu"), "Accuracy": latest("accuracy")}
+SPEED_RUNS = {"GPU (XLA)": "speed_gpu", "GPU (CuTe)": "speed_gpu_cute", "CPU (XLA)": "speed_cpu"}
+runs = {label: latest(prefix) for label, prefix in SPEED_RUNS.items()}
+runs["Accuracy"] = latest("accuracy")
 runs = {k: v for k, v in runs.items() if v is not None}
-```
+PLATFORMS = [p for p in SPEED_RUNS if p in runs]
 
-```{python}
-#| label: speed-data
-speed = pd.concat(
-    [pd.DataFrame(runs[k]["rows"]).assign(platform=k.split()[0]) for k in ("GPU speed", "CPU speed") if k in runs],
-    ignore_index=True,
-)
-speed["ns_per_draw"] = speed["seconds"] / speed["n"] * 1e9
-wide = speed.pivot_table(index=["platform", "dist", "regime", "n"], columns="sampler", values="seconds").reset_index()
-wide["speedup"] = wide["jax"] / wide["pypomp"]
-ORDER = {d: list(dict.fromkeys(g["regime"])) for d, g in speed.groupby("dist", sort=False)}
-common = set.intersection(*(set(g["n"]) for _, g in speed.groupby("platform")))
-N_REF = max(n for n in common if n <= 10**6)
-PLATFORMS = [p for p in ("GPU", "CPU") if p in set(speed["platform"])]
+
+def ordered(names):
+    return [s for s in SAMPLER_ORDER if s in set(names)]
 
 
 def n_label(n):
     return f"10^{int(round(np.log10(n)))}" if n >= 1000 else str(n)
+```
+
+```{python}
+#| label: speed-data
+speed = pd.concat([pd.DataFrame(runs[p]["rows"]).assign(platform=p) for p in PLATFORMS], ignore_index=True)
+speed["ns"] = speed["seconds"] / speed["n"] * 1e9
+N_REF = {p: max(n for n in set(g["n"]) if n <= 10**6) for p, g in speed.groupby("platform")}
+REGIMES = {d: list(dict.fromkeys(g["regime"])) for d, g in speed.groupby("dist", sort=False)}
+
+
+def baseline(dist):
+    return "jax approx" if dist in ("poisson", "gamma") else "jax exact"
+
+
+KEYS = ["platform", "dist", "regime", "n"]
+base = speed[speed["sampler"] == speed["dist"].map(baseline)][KEYS + ["seconds"]]
+speed = speed.merge(base.rename(columns={"seconds": "base_s"}), on=KEYS, how="left")
+speed["speedup"] = speed["base_s"] / speed["seconds"]
+at_ref = speed[speed["n"] == speed["platform"].map(N_REF)]
 ```
 
 ## Headline
@@ -82,65 +101,61 @@ def n_label(n):
 ```{python}
 #| label: headline
 #| output: asis
-at_ref = wide[(wide["n"] == N_REF) & wide["speedup"].notna()]
-head = at_ref.groupby(["dist", "platform"])["speedup"].median().unstack("platform").reindex(DISTS[:3])[PLATFORMS]
-head.index = [TITLES[d] for d in head.index]
-head.columns.name = None
-print(f"Median speedup (JAX time / pypomp time) over parameter regimes at N = {n_label(N_REF)} draws.\n")
-print(head.map(lambda v: f"{v:.1f}×").to_html(classes="table table-sm", border=0))
+mixed = at_ref[at_ref["regime"] == "mixed"]
+rows = []
+for dist in DISTS:
+    sub = mixed[mixed["dist"] == dist]
+    for s in ordered(sub["sampler"]):
+        row = {"Distribution": TITLES[dist], "Sampler": s}
+        for p in PLATFORMS:
+            v = sub[(sub["sampler"] == s) & (sub["platform"] == p)]
+            row[(p, "ns/draw")] = f"{v['ns'].iloc[0]:.3g}" if len(v) else "—"
+            sp = v["speedup"].iloc[0] if len(v) else np.nan
+            row[(p, "vs JAX")] = "—" if not np.isfinite(sp) else f"{sp:.2f}×"
+        rows.append(row)
+head = pd.DataFrame(rows).set_index(["Distribution", "Sampler"])
+head.columns = pd.MultiIndex.from_tuples(head.columns)
+refs = ", ".join(f"{p}: N = {n_label(n)}" for p, n in N_REF.items())
+print(
+    f"Time per draw in the mixed-parameter regime ({refs}). 'vs JAX' is the time of `jax.random` "
+    "with `method='approximate'` (Poisson, Gamma) or `method='exact'` (Binomial) on the same "
+    "platform, divided by the sampler's time; values above 1 mean the sampler is faster. "
+    "GPU (CuTe) has no exact JAX samplers, so its Binomial column is empty.\n"
+)
+print(head.to_html(classes="table table-sm", border=0))
 ```
 
 ::: {.panel-tabset}
 
 ## Speed
 
-Each timing is the mean over a JIT-compiled `lax.scan` of batches of N
-draws; each batch is summed so that no draw can be optimized away. The
-batch count is raised until one timed call lasts at least 0.1 s, and the
-fastest of three calls (one, if a call takes over 1 s) is kept. Speedup is JAX time
-divided by pypomp time, so values above 1 mean pypomp is faster.
+Each XLA timing is the mean over a JIT-compiled `lax.scan` of batches of N
+draws, each batch summed so no draw is optimized away. Each CuTe timing runs
+the sampler in a one-state CuTe `rproc` kernel with Philox RNG, 20 draws per
+particle per launch, repeated in a `lax.scan`. The call count is raised until
+one timed call lasts at least 0.1 s, and the fastest of three calls (one, if a
+call takes over 1 s) is kept. The CPU job times only the mixed regime.
 
 ```{python}
-#| label: fig-speedup
-#| fig-cap: "Speedup of pypomp over JAX against the number of draws N, one line per parameter regime."
-fig, axes = plt.subplots(len(PLATFORMS), 3, figsize=(15, 4.2 * len(PLATFORMS)), squeeze=False)
-for i, plat in enumerate(PLATFORMS):
-    for j, dist in enumerate(DISTS[:3]):
+#| label: fig-speed-mixed
+#| fig-cap: "Time per draw against N in the mixed-parameter regime, one row per platform."
+fig, axes = plt.subplots(len(PLATFORMS), 4, figsize=(17, 3.4 * len(PLATFORMS)), squeeze=False)
+for i, p in enumerate(PLATFORMS):
+    for j, dist in enumerate(DISTS):
         ax = axes[i, j]
-        sub = wide[(wide["platform"] == plat) & (wide["dist"] == dist)]
-        for regime in ORDER[dist]:
-            g = sub[sub["regime"] == regime]
-            ax.plot(g["n"], g["speedup"], marker="o", ms=3, label=regime)
-        ax.axhline(1, color="grey", lw=0.8, ls="--")
+        sub = speed[(speed["dist"] == dist) & (speed["regime"] == "mixed") & (speed["platform"] == p)]
+        for s in ordered(sub["sampler"]):
+            g = sub[sub["sampler"] == s]
+            ax.plot(g["n"], g["ns"], marker="o", ms=3, color=COLORS[s], label=s)
         ax.set_xscale("log")
         ax.set_yscale("log")
-        ax.set_title(f"{TITLES[dist]} ({plat})")
-        ax.set_xlabel("Draws per batch (N)")
-        ax.set_ylabel("Speedup (JAX / pypomp)")
+        ax.set_title(f"{TITLES[dist]}, {p}")
+        ax.set_ylabel("ns per draw")
         ax.grid(True, which="both", ls=":", alpha=0.5)
-        if i == 0:
+        if i == len(PLATFORMS) - 1:
+            ax.set_xlabel("Draws per batch (N)")
+        if i == 0 or not ax.get_legend_handles_labels()[1] == axes[0, j].get_legend_handles_labels()[1]:
             ax.legend()
-fig.tight_layout()
-plt.show()
-```
-
-JAX has no negative binomial sampler, so only pypomp's time per draw is shown.
-
-```{python}
-#| label: fig-nbinom-time
-#| fig-cap: "fast_nbinomial time per draw against N."
-fig, axes = plt.subplots(1, len(PLATFORMS), figsize=(5 * len(PLATFORMS), 3.6), squeeze=False)
-for ax, plat in zip(axes[0], PLATFORMS):
-    sub = speed[(speed["platform"] == plat) & (speed["dist"] == "nbinomial")]
-    for regime, g in sub.groupby("regime", sort=False):
-        ax.plot(g["n"], g["ns_per_draw"], marker="o", ms=3, label=regime)
-    ax.set_xscale("log")
-    ax.set_yscale("log")
-    ax.set_title(f"Negative binomial ({plat})")
-    ax.set_xlabel("Draws per batch (N)")
-    ax.set_ylabel("ns per draw")
-    ax.grid(True, which="both", ls=":", alpha=0.5)
-    ax.legend()
 fig.tight_layout()
 plt.show()
 ```
@@ -148,18 +163,14 @@ plt.show()
 ```{python}
 #| label: speed-tables
 #| output: asis
-print(f"### Times at N = {n_label(N_REF)}\n")
+print(f"### Time per draw (ns) for each regime at N = {n_label(max(N_REF.values()))}\n")
+print("Regimes other than mixed sit either side of a switch point in one of the samplers.\n")
 print("::: {.panel-tabset}\n")
 for dist in DISTS:
-    sub = wide[(wide["n"] == N_REF) & (wide["dist"] == dist)]
-    cols = {}
-    for plat in PLATFORMS:
-        s = sub[sub["platform"] == plat].set_index("regime")
-        cols[(plat, "pypomp (ms)")] = (s["pypomp"] * 1e3).map("{:.3f}".format)
-        if dist != "nbinomial":
-            cols[(plat, "JAX (ms)")] = (s["jax"] * 1e3).map("{:.3f}".format)
-            cols[(plat, "Speedup")] = s["speedup"].map("{:.1f}×".format)
-    tab = pd.DataFrame(cols).reindex(ORDER[dist])
+    sub = at_ref[at_ref["dist"] == dist]
+    tab = sub.pivot_table(index="regime", columns=["platform", "sampler"], values="ns")
+    cols = [(p, s) for p in PLATFORMS for s in ordered(sub["sampler"]) if (p, s) in tab.columns]
+    tab = tab[cols].reindex(REGIMES[dist]).map(lambda v: "—" if pd.isna(v) else f"{v:.3g}")
     tab.index.name = "Regime"
     print(f"#### {TITLES[dist]}\n")
     print(tab.to_html(classes="table table-sm", border=0))
@@ -170,162 +181,130 @@ print(":::\n")
 ## Accuracy
 
 ```{python}
-#| label: accuracy-intro
-#| output: asis
-acc = runs.get("Accuracy")
+#| label: accuracy-setup
+acc = runs["Accuracy"]
+det = acc["deterministic"]
 N_ACC = acc["meta"]["run_config"]["N_ACC"]
-print(
-    f"W₁ is the Wasserstein-1 distance between {N_ACC:,} pypomp draws and {N_ACC:,} reference draws "
-    "(`jax.random`, or `scipy.stats.nbinom` for the negative binomial). The noise floor is W₁ between "
-    "two independent reference samples of the same size. The pypomp line should lie close to the "
-    "noise floor. The bottom row divides W₁ by the reference standard deviation."
-)
 ```
 
 ```{python}
-#| label: fig-wasserstein
-#| fig-cap: "Wasserstein-1 distance to the reference sampler across parameter values."
-fig, axes = plt.subplots(2, 4, figsize=(17, 7), sharex="col")
-for j, dist in enumerate(DISTS):
-    w = acc["wasserstein"][dist]
-    df = pd.DataFrame(w["rows"])
-    fixed = ", ".join(f"{k} = {v}" for k, v in w["fixed"].items())
-    for i, scale in enumerate((1.0, df["sd"])):
-        ax = axes[i, j]
-        ax.plot(df["value"], df["w_pp"] / scale, marker="o", ms=3, color=PP, label="pypomp vs reference")
-        ax.plot(df["value"], df["w_ref"] / scale, marker="s", ms=3, ls="--", color=REF, label="noise floor")
-        if dist in ("poisson", "gamma"):
-            ax.set_xscale("log")
-        ax.grid(True, ls=":", alpha=0.5)
-        ax.set_ylabel("W₁" if i == 0 else "W₁ / sd")
-        if i == 0:
-            ax.set_title(TITLES[dist] + (f" ({fixed})" if fixed else ""))
-        else:
-            ax.set_xlabel(w["param"])
-axes[0, 0].legend()
-fig.tight_layout()
-plt.show()
-```
-
-```{python}
-#| label: miss-intro
+#| label: det-intro
 #| output: asis
-mr = acc["miss_rates"]
 print(
-    f"Miss rate is the fraction of {mr['n_queries']:,} uniform queries u ∈ [0.0001, 0.9999] for which "
-    "`poissoninv` or `binominv` differs from SciPy's exact quantile. A rate of zero is drawn as an open "
-    "marker at half the resolution, 1 / (2 × queries)."
+    "W₁ is the exact Wasserstein-1 distance between each sampler's distribution and the true one, "
+    "computed without sampling from the sampler's inverse CDF (Poisson, Binomial) or by quadrature over "
+    f"its base inverse CDF and the Stuart boost (Gamma, {det['gamma']['quad_m']} nodes; pypomp boosts by "
+    f"{det['gamma']['boosts']['pypomp']}, JAX by {det['gamma']['boosts']['jax approx']}), divided by the "
+    "true standard deviation. TVD is the total variation distance (discrete samplers only). Every method "
+    "is evaluated on float32 uniforms, as the samplers draw them, and the normal-based methods map u to a "
+    "normal by float32 sqrt(2)·erf_inv(2u − 1), as jax.random.normal does; the grey dashed line is the exact quantile "
+    "of those float32 uniforms, the floor no float32-driven sampler can go below. Lower is better."
 )
 ```
 
 ```{python}
-#| label: fig-miss-rates
-#| fig-cap: "Quantile miss rates of the approximate inverse CDFs."
-floor = 0.5 / mr["n_queries"]
-
-
-def miss_line(ax, x, rate, color, label):
-    rate = np.asarray(rate)
-    ax.plot(x, np.where(rate > 0, rate, floor), color=color, lw=1.5, label=label)
-    ax.scatter(np.asarray(x)[rate > 0], rate[rate > 0], color=color, s=18, zorder=3)
-    ax.scatter(np.asarray(x)[rate == 0], np.full((rate == 0).sum(), floor), facecolors="none",
-               edgecolors=color, s=18, zorder=3)
-
-
-fig, (a1, a2) = plt.subplots(1, 2, figsize=(12, 4.2))
-pois = pd.DataFrame(mr["poisson"])
-miss_line(a1, pois["lam"], pois["rate"], PP, None)
-a1.set_xscale("log")
-a1.set_xlabel("λ")
-a1.set_title("poissoninv")
-binom = pd.DataFrame(mr["binomial"])
-for c, (n, g) in enumerate(binom.groupby("n")):
-    miss_line(a2, g["p"], g["rate"], f"C{c}", f"n = {n}")
-a2.set_xlabel("p")
-a2.set_title("binominv")
-a2.legend()
-for ax in (a1, a2):
-    ax.set_yscale("log")
-    ax.set_ylabel("Miss rate")
-    ax.axhline(floor, color="grey", lw=0.6, ls=":")
-    ax.grid(True, which="both", ls=":", alpha=0.5)
+#| label: fig-deterministic
+#| fig-cap: "Exact W₁ / sd (top) and TVD (bottom) of each approximate method across parameter values."
+fig, axes = plt.subplots(2, 3, figsize=(15, 7), sharex="col")
+for j, dist in enumerate(["poisson", "binomial", "gamma"]):
+    d = det[dist]
+    df = pd.DataFrame(d["rows"])
+    fixed = ", ".join(f"{k} = {v}" for k, v in d["fixed"].items())
+    for m in ordered(df["method"]):
+        g = df[df["method"] == m].sort_values("value")
+        w = (g["w1"] / g["sd"]).clip(lower=1e-12)
+        kw = dict(color="grey", ls="--", lw=1) if m == "exact (float32 u)" else dict(marker="o", ms=3, color=COLORS[m])
+        axes[0, j].plot(g["value"], w, label=m, **kw)
+        if "tvd" in g:
+            axes[1, j].plot(g["value"], g["tvd"].clip(lower=1e-12), label=m, **kw)
+    axes[0, j].set_title(TITLES[dist] + (f" ({fixed})" if fixed else ""))
+    axes[0, j].set_ylabel("W₁ / sd")
+    axes[1, j].set_ylabel("TVD")
+    axes[1, j].set_xlabel(d["param"])
+    for ax in axes[:, j]:
+        ax.set_yscale("log")
+        if dist != "binomial":
+            ax.set_xscale("log")
+        ax.grid(True, which="both", ls=":", alpha=0.5)
+    axes[0, j].legend()
+axes[1, 2].set_visible(False)
+axes[0, 2].set_xlabel(det["gamma"]["param"])
+axes[0, 2].xaxis.set_tick_params(labelbottom=True)
 fig.tight_layout()
 plt.show()
 ```
 
-## Distributions
+```{python}
+#| label: det-table
+#| output: asis
+rows = []
+for dist in ["poisson", "binomial", "gamma"]:
+    df = pd.DataFrame(det[dist]["rows"])
+    for m in ordered(df["method"]):
+        g = df[df["method"] == m]
+        rows.append({
+            "Distribution": TITLES[dist],
+            "Method": m,
+            "max W₁ / sd": f"{(g['w1'] / g['sd']).max():.2e}",
+            "median W₁ / sd": f"{(g['w1'] / g['sd']).median():.2e}",
+            "max TVD": f"{g['tvd'].max():.2e}" if "tvd" in g else "—",
+        })
+print("Summary over the parameter grid.\n")
+print(pd.DataFrame(rows).to_html(index=False, classes="table table-sm", border=0))
+```
+
+### Distributions
 
 ```{python}
-#| label: dist-plot-utils
+#| label: panel-intro
+#| output: asis
 QQ_P = np.asarray(acc["qq_probs"])
 QQ_KEEP = np.minimum(QQ_P, 1 - QQ_P) >= 0.999 * 10 / N_ACC
-QQ_TAIL = np.minimum(QQ_P, 1 - QQ_P)[QQ_KEEP].min()
-rng = np.random.default_rng(1)
-```
-
-```{python}
-#| label: dist-intro
-#| output: asis
 print(
-    f"Each panel compares {N_ACC:,} pypomp draws with {N_ACC:,} `jax.random` draws, or with the exact "
-    "SciPy distribution for the negative binomial. Densities should overlap, and Q-Q points should lie "
-    f"on y = x. Q-Q plots use {QQ_KEEP.sum()} quantiles down to tail probability {QQ_TAIL:.0e}, "
-    "where at least 10 draws are expected beyond the quantile. Discrete Q-Q points get "
-    "N(0, 0.1²) jitter so that coincident points stay visible. Gamma with α < 0.1 is shown on a log₁₀ scale."
+    f"Each panel compares {N_ACC:,} draws from each method with the exact SciPy distribution. "
+    "Top: densities, which should overlap the exact one (black). Bottom: sample quantile minus exact "
+    "quantile, in standard deviations, against tail probability; it should stay near zero, with "
+    f"sampling noise growing in the tails. Quantiles go out to tail probability "
+    f"{np.minimum(QQ_P, 1 - QQ_P)[QQ_KEEP].min():.0e}, where at least 10 draws are expected beyond the quantile."
 )
 ```
 
 ```{python}
-#| label: dist-plot-fns
-
-def grid(panels, ncols):
-    nrows = -(-len(panels) // ncols)
-    fig, axes = plt.subplots(nrows, ncols, figsize=(2.4 * ncols, 2.0 * nrows), squeeze=False)
-    for ax in axes.ravel()[len(panels):]:
-        ax.set_visible(False)
-    return fig, axes.ravel()
-
-
-def density(dist, ncols, ref_label):
-    panels = acc["distributions"][dist]
-    fig, axes = grid(panels, ncols)
-    for ax, p in zip(axes, panels):
+#| label: panel-fns
+def panel_grid(dist):
+    panels = acc["panels"][dist]
+    fig, axes = plt.subplots(2, len(panels), figsize=(3.6 * len(panels), 5.2), squeeze=False)
+    for k, p in enumerate(panels):
+        ax, axq = axes[0, k], axes[1, k]
+        methods = ordered(p["methods"])
         if "edges" in p:
             e = np.asarray(p["edges"])
-            ax.stairs(p["ref"], e, color=REF, lw=1.5, label=ref_label)
-            ax.stairs(p["pp"], e, color=PP, lw=1.2, ls="--", label="pypomp")
+            ax.stairs(p["ref"], e, color="k", lw=1.5, label="exact")
+            for m in methods:
+                ax.stairs(p["methods"][m]["density"], e, color=COLORS[m], lw=1.1, ls="--", label=m)
             if p["log10"]:
                 ax.set_xlabel("log₁₀ value", fontsize=7)
         else:
-            x, pp, ref = np.asarray(p["x"]), np.asarray(p["pp"]), np.asarray(p["ref"])
-            keep = np.flatnonzero(np.maximum(pp, ref) > 1e-5)
+            x, ref = np.asarray(p["x"]), np.asarray(p["ref"])
+            dens = {m: np.asarray(p["methods"][m]["density"]) for m in methods}
+            keep = np.flatnonzero(np.maximum.reduce([ref, *dens.values()]) > 1e-5)
             sl = slice(keep.min(), keep.max() + 1)
-            ax.step(x[sl], ref[sl], where="mid", color=REF, lw=1.5, label=ref_label)
-            ax.step(x[sl], pp[sl], where="mid", color=PP, lw=1.2, ls="--", label="pypomp")
+            ax.step(x[sl], ref[sl], where="mid", color="k", lw=1.5, label="exact")
+            for m in methods:
+                ax.step(x[sl], dens[m][sl], where="mid", color=COLORS[m], lw=1.1, ls="--", label=m)
         ax.set_title(p["label"])
-        ax.tick_params(labelsize=7)
-    axes[0].legend()
-    fig.tight_layout()
-    plt.show()
-
-
-def qq(dist, ncols, ref_label):
-    panels = acc["distributions"][dist]
-    fig, axes = grid(panels, ncols)
-    for k, (ax, p) in enumerate(zip(axes, panels)):
-        x, y = np.asarray(p["ref_q"])[QQ_KEEP], np.asarray(p["pp_q"])[QQ_KEEP]
-        if "edges" not in p:
-            x = x + rng.normal(0, 0.1, x.size)
-            y = y + rng.normal(0, 0.1, y.size)
-        ax.scatter(x, y, s=4, alpha=0.4, color=PP)
-        lim = [min(x.min(), y.min()), max(x.max(), y.max())]
-        ax.plot(lim, lim, color="red", ls="--", lw=1)
-        ax.set_title(p["label"])
-        ax.tick_params(labelsize=7)
-        if k % ncols == 0:
-            ax.set_ylabel("pypomp quantiles", fontsize=7)
-        if k >= len(panels) - ncols:
-            ax.set_xlabel(f"{ref_label} quantiles", fontsize=7)
+        ref_q = np.asarray(p["ref_q"])[QQ_KEEP]
+        for m in methods:
+            dq = (np.asarray(p["methods"][m]["q"])[QQ_KEEP] - ref_q) / p["sd"]
+            axq.plot(QQ_P[QQ_KEEP], dq, color=COLORS[m], lw=1, label=m)
+        axq.axhline(0, color="grey", lw=0.8, ls=":")
+        axq.set_xscale("logit")
+        axq.set_xlabel("probability", fontsize=7)
+        if k == 0:
+            ax.legend()
+            axq.set_ylabel("(sample − exact quantile) / sd", fontsize=7)
+        for a in (ax, axq):
+            a.tick_params(labelsize=7)
     fig.tight_layout()
     plt.show()
 ```
@@ -336,32 +315,28 @@ def qq(dist, ncols, ref_label):
 
 ```{python}
 #| label: fig-poisson
-density("poisson", 7, "jax.random")
-qq("poisson", 7, "jax.random")
+panel_grid("poisson")
 ```
 
 ### Binomial
 
 ```{python}
 #| label: fig-binomial
-density("binomial", 8, "jax.random")
-qq("binomial", 8, "jax.random")
+panel_grid("binomial")
 ```
 
 ### Gamma
 
 ```{python}
 #| label: fig-gamma
-density("gamma", 5, "jax.random")
-qq("gamma", 5, "jax.random")
+panel_grid("gamma")
 ```
 
 ### Negative binomial
 
 ```{python}
 #| label: fig-nbinomial
-density("nbinomial", 3, "exact (SciPy)")
-qq("nbinomial", 3, "exact (SciPy)")
+panel_grid("nbinomial")
 ```
 
 :::
@@ -374,7 +349,7 @@ qq("nbinomial", 3, "exact (SciPy)")
 #| label: versions
 #| output: asis
 def device(m):
-    if m.get("platform") == "gpu":
+    if m.get("platform", "").startswith("gpu"):
         return m.get("slurm", {}).get("gpu_type") or ", ".join(m.get("devices", []))
     return m.get("hardware", {}).get("cpu_model") or ", ".join(m.get("devices", []))
 
@@ -403,4 +378,10 @@ if len(versions) == 1:
     print(f"\n\n{checks.badge('PASS')} All runs used pypomp {pp_v} and JAX {jax_v}.")
 else:
     print(f"\n\n{checks.badge('CHECK')} Runs used different versions, so results may not be comparable.")
+
+failures = runs.get("GPU (CuTe)", {}).get("cute_failures", {})
+if failures:
+    print(f"\n\n{checks.badge('FAIL')} Samplers that did not compile to CuTe: " + ", ".join(failures) + ".")
+elif "GPU (CuTe)" in runs:
+    print(f"\n\n{checks.badge('PASS')} Every loop-free sampler compiled to a CuTe kernel.")
 ```

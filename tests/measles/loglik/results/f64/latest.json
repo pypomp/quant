@@ -1,12 +1,12 @@
 {
-  "timestamp": "2026-11-06T22:02:38+00:00",
-  "pypomp_version": "1.4.0",
-  "pypomp_source": null,
-  "jax_version": "0.11.2",
+  "timestamp": "2026-12-10T19:09:22+00:00",
+  "pypomp_version": "1.5.0rc1",
+  "pypomp_source": "file:///home/aaronabk/research/pypomp",
+  "jax_version": "0.12.1",
   "backend": "default",
   "cute_rng": null,
   "backend_reports": null,
-  "quant_git_sha": "392fa7b8fa6f5d13d6be92c09284bf794ac8e52a",
+  "quant_git_sha": "727df973c7d4e5bfbaf010532760922f14bbcaa9",
   "hardware": {
     "cpu_model": "AMD EPYC 9575F 64-Core Processor",
     "nodelist": "gl1800",
@@ -16,7 +16,7 @@
     "cuda:0"
   ],
   "slurm": {
-    "job_id": "65580745",
+    "job_id": "794261",
     "partition": "gpu-rtx6000",
     "gpus": "rtx_pro_6000_blackwell:1",
     "gpu_type": "NVIDIA RTX PRO 6000 Blackwell Server Edition"
@@ -26,6 +26,7 @@
     "model": "measles",
     "RUN_LEVEL": 4,
     "USE_64BIT": true,
+    "SAMPLERS": "fast",
     "MAIN_SEED": 594709947,
     "UNITS": [
       "London",
@@ -33,7 +34,7 @@
     ],
     "NP_EVAL": 5000,
     "NREPS_EVAL": 3600,
-    "execution_time": 1215.8045918941498
+    "execution_time": 1033.407250881195
   },
   "results_history": {
     "London": [
@@ -41,7 +42,7 @@
         "method": "pfilter",
         "kind": "table",
         "panel": false,
-        "execution_time": 604.6555523872375,
+        "execution_time": 516.065623998642,
         "config": {
           "J": 5000,
           "reps": 3600,
@@ -54,7 +55,7 @@
         "method": "pfilter",
         "kind": "table",
         "panel": false,
-        "execution_time": 606.3938765525818,
+        "execution_time": 513.4838991165161,
         "config": {
           "J": 5000,
           "reps": 3600,

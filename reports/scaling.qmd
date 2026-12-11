@@ -25,7 +25,17 @@ import pandas as pd
 import report_utils as ru  # puts tests/ on sys.path
 import scaling
 from IPython.display import HTML, display
-from plotnine import aes, facet_wrap, geom_line, geom_point, ggplot, labs, scale_x_log10, scale_y_log10
+from plotnine import (
+    aes,
+    facet_wrap,
+    geom_line,
+    geom_point,
+    ggplot,
+    labs,
+    scale_x_log10,
+    scale_y_log10,
+    theme,
+)
 
 ru.nav_bar("scaling")
 ```
@@ -40,7 +50,10 @@ of chains, and by adding chains at a fixed $J$.
 
 - **SPX**: the stochastic volatility model of @sun2024.
 - **Dhaka cholera**: `nstep=20` Euler steps per monthly observation.
-- **Measles**: the discrete model (001b), London.
+- **Measles**: the discrete model (001b), London. Measles also runs with
+  `jax.random`'s approximate Poisson and gamma samplers in place of
+  `pypomp.random`'s, shown separately under
+  [measles samplers](#measles-samplers).
 - **Panel measles**: the 4-unit panel (001b; London, Halesworth, Hastings,
   Cardiff) under block IF2. Units are filtered one after another inside each
   iteration, so $J$ is particles *per unit* and one iteration does roughly four
@@ -82,12 +95,23 @@ for m in MODELS:
             ))
         frames[(m, backend)] = bdf.dropna(subset=["mif_per_iter_seconds"]).assign(Model=label, Backend=backend)
 
-df = pd.concat(frames.values(), ignore_index=True)
-df["Model"] = pd.Categorical(df["Model"], categories=df["Model"].unique())
-df["Backend"] = pd.Categorical(df["Backend"], categories=df["Backend"].unique())
-df["Sweep"] = df["scaling_type"].map(SWEEP)
-df["ns_per_particle"] = df["mif_per_iter_seconds"] / df["total_particles_mif"] * 1e9
-df["pf_ns_per_particle"] = df["pfilter_warm_seconds"] / df["total_particles_pfilter"] * 1e9
+all_df = pd.concat(frames.values(), ignore_index=True)
+all_df["Model"] = pd.Categorical(all_df["Model"], categories=all_df["Model"].unique())
+all_df["Sampler"] = pd.Categorical(
+    all_df["Backend"].map(lambda b: "JAX approximate" if "JAX approx" in b else "pypomp.random"),
+    categories=["pypomp.random", "JAX approximate"],
+)
+all_df["Backend"] = pd.Categorical(
+    all_df["Backend"].map(lambda b: "CuTe philox" if "CuTe" in b else "XLA"),
+    categories=["XLA", "CuTe philox"],
+)
+all_df["Sweep"] = all_df["scaling_type"].map(SWEEP)
+all_df["ns_per_particle"] = all_df["mif_per_iter_seconds"] / all_df["total_particles_mif"] * 1e9
+all_df["pf_ns_per_particle"] = (
+    all_df["pfilter_warm_seconds"] / all_df["total_particles_pfilter"] * 1e9
+)
+df = all_df[all_df["Sampler"] == "pypomp.random"]
+sampler_df = all_df[all_df["Model"] == ru.MODELS["measles"]["label"]]
 ```
 
 ## Visual review
@@ -95,6 +119,8 @@ df["pf_ns_per_particle"] = df["pfilter_warm_seconds"] / df["total_particles_pfil
 - [Where the GPU saturates](#where-the-gpu-saturates): for each model, IF2 ns /
   particle / iter should fall as the number of particles in flight grows, then
   level off.
+- [Measles samplers](#measles-samplers): we set no expectation for the JAX
+  approximate samplers relative to `pypomp.random`.
 - No grid point should be listed as failed above.
 
 ---
@@ -104,17 +130,20 @@ df["pf_ns_per_particle"] = df["pfilter_warm_seconds"] / df["total_particles_pfil
 ```{python Saturation plots}
 #| fig-width: 11
 #| fig-height: 4.5
-def sweep_plot(y, x, title, ylab, xlab="Particles in flight (J × chains)"):
+def sweep_plot(y, x, title, ylab, xlab="Particles in flight (J × chains)",
+               data=None, color="Model", style="Backend"):
     return (
-        ggplot(df, aes(x, y, color="Model", linetype="Backend", shape="Backend"))
+        ggplot(df if data is None else data,
+               aes(x, y, color=color, linetype=style, shape=style))
         + geom_line(size=1.2)
         + geom_point(size=2.5)
         + facet_wrap("~Sweep")
         + scale_x_log10()
         + scale_y_log10()
-        + labs(title=title, x=xlab, y=ylab, color="Model", linetype="Backend", shape="Backend")
+        + labs(title=title, x=xlab, y=ylab, color=color, linetype=style, shape=style)
         + ru.scale_color_premium()
         + ru.theme_premium
+        + theme(legend_box="vertical")
     )
 
 
@@ -125,6 +154,25 @@ display(sweep_plot("ns_per_particle", "total_particles_mif",
 display(sweep_plot("pf_ns_per_particle", "total_particles_pfilter",
                    "Particle filter cost per particle (warm)", "ns / particle / filter pass",
                    xlab="Total pfilter particles (J × chains × reps)"))
+```
+
+## Measles samplers
+
+`pypomp.random` against `jax.random` with `method="approximate"` for the
+Poisson and gamma draws, on both backends.
+
+```{python Sampler plots}
+#| fig-width: 11
+#| fig-height: 4.5
+if sampler_df["Sampler"].nunique() > 1:
+    display(sweep_plot("ns_per_particle", "total_particles_mif",
+                       "Measles IF2 cost per particle per iteration", "ns / particle / iteration",
+                       data=sampler_df, color="Backend", style="Sampler"))
+    display(sweep_plot("pf_ns_per_particle", "total_particles_pfilter",
+                       "Measles particle filter cost per particle (warm)",
+                       "ns / particle / filter pass",
+                       xlab="Total pfilter particles (J × chains × reps)",
+                       data=sampler_df, color="Backend", style="Sampler"))
 ```
 
 ## VRAM

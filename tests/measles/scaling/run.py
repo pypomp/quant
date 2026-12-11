@@ -52,6 +52,50 @@ convergence, is the quantity of interest; see ../../scaling.py.
 #         sbatch_args: { time: "01:30:00" }
 #       5:
 #         sbatch_args: { time: "03:00:00", mem: 32GB }
+#   gpu_jax_approx:
+#     sbatch_args:
+#       job-name: "measles scaling (gpu, jax approx)"
+#       partition: gpu-rtx6000
+#       gpus: "rtx_pro_6000_blackwell:1"
+#       cpus-per-gpu: 1
+#       mem: 16GB
+#       output: "results/gpu_jax_approx/logs/slurm-%j.out"
+#     env:
+#       XLA_PYTHON_CLIENT_PREALLOCATE: "false"
+#       SAMPLERS: "jax_approx"
+#     run_levels:
+#       1:
+#         sbatch_args: { time: "00:05:00" }
+#       2:
+#         sbatch_args: { time: "00:10:00" }
+#       3:
+#         sbatch_args: { time: "00:20:00" }
+#       4:
+#         sbatch_args: { time: "00:50:00" }
+#   gpu_jax_approx_cute:
+#     sbatch_args:
+#       job-name: "measles scaling (gpu, jax approx cute)"
+#       partition: gpu-rtx6000
+#       gpus: "rtx_pro_6000_blackwell:1"
+#       cpus-per-gpu: 1
+#       mem: 16GB
+#       output: "results/gpu_jax_approx_cute/logs/slurm-%j.out"
+#     env:
+#       XLA_PYTHON_CLIENT_PREALLOCATE: "false"
+#       SAMPLERS: "jax_approx"
+#       BACKEND: "cute"
+#       CUTE_RNG: "philox"
+#     run_levels:
+#       1:
+#         sbatch_args: { time: "00:10:00" }
+#       2:
+#         sbatch_args: { time: "00:20:00" }
+#       3:
+#         sbatch_args: { time: "00:40:00" }
+#       4:
+#         sbatch_args: { time: "01:30:00" }
+#       5:
+#         sbatch_args: { time: "03:00:00", mem: 32GB }
 # --- END SLURM CONFIG ---
 
 import os
@@ -67,13 +111,20 @@ import scaling
 RUN_LEVEL = int(os.environ.get("RUN_LEVEL", "1"))
 
 UNIT = "London"
+SAMPLERS = os.environ.get("SAMPLERS", "fast").lower()
+if SAMPLERS not in ("fast", "jax_approx"):
+    raise ValueError(f"SAMPLERS must be 'fast' or 'jax_approx', got {SAMPLERS!r}")
 
 
 def build(chains, key):
     import model
 
     starts = model.sample_starts(chains, key=key)
-    return model.measles(UNIT, theta=starts), starts, model.RW_SD
+    if SAMPLERS == "jax_approx":
+        obj = model.measles_jax_approx(starts, unit=UNIT)
+    else:
+        obj = model.measles(UNIT, theta=starts)
+    return obj, starts, model.RW_SD
 
 
 scaling.main(
@@ -98,5 +149,6 @@ scaling.main(
     chain_fixed_j=(50, 500, 1000, 1000, 1000)[RUN_LEVEL - 1],
     M=(2, 3, 5, 10, 10)[RUN_LEVEL - 1],
     reps=(2, 3, 5, 10, 10)[RUN_LEVEL - 1],
-    extra_config={"UNIT": UNIT},
+    extra_config={"UNIT": UNIT, "SAMPLERS": SAMPLERS},
+    variant="" if SAMPLERS == "fast" else f"_{SAMPLERS}",
 )

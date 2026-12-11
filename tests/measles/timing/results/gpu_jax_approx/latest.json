@@ -1,0 +1,42 @@
+{
+  "timestamp": "2026-12-10T18:49:12+00:00",
+  "pypomp_version": "1.5.0rc1",
+  "pypomp_source": "file:///home/aaronabk/research/pypomp",
+  "jax_version": "0.12.1",
+  "backend": "default",
+  "cute_rng": null,
+  "backend_reports": null,
+  "quant_git_sha": "727df973c7d4e5bfbaf010532760922f14bbcaa9",
+  "hardware": {
+    "cpu_model": "AMD EPYC 9575F 64-Core Processor",
+    "nodelist": "gl1800",
+    "cores": 128
+  },
+  "devices": [
+    "cuda:0"
+  ],
+  "slurm": {
+    "job_id": "794255",
+    "partition": "gpu-rtx6000",
+    "gpus": "rtx_pro_6000_blackwell:1",
+    "gpu_type": "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+  },
+  "run_config": {
+    "kind": "timing",
+    "model": "measles",
+    "RUN_LEVEL": 4,
+    "USE_CPU": false,
+    "SAMPLERS": "jax_approx",
+    "MAIN_SEED": 594709947,
+    "UNIT": "London",
+    "NP": 5000,
+    "NFITR": 100,
+    "NSTARTS": 36,
+    "NREPS": 36
+  },
+  "timings": {
+    "mif": 28.791006565093994,
+    "pfilter_cold": 15.366559743881226,
+    "pfilter_warm": 7.440500974655151
+  }
+}

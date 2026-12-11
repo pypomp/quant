@@ -155,6 +155,7 @@ def main(
     M,
     reps,
     extra_config=None,
+    variant="",
 ):
     if "--worker" in sys.argv:
         spec = json.loads(sys.argv[sys.argv.index("--worker") + 1])
@@ -207,7 +208,9 @@ def main(
     import model
     from utils import backend_suffix, run_metadata
 
-    out_dir = os.path.join("results", jax.devices()[0].platform + backend_suffix())
+    out_dir = os.path.join(
+        "results", jax.devices()[0].platform + variant + backend_suffix()
+    )
     os.makedirs(out_dir, exist_ok=True)
     df = pd.DataFrame(results)
     df.to_csv(os.path.join(out_dir, "scaling.csv"), index=False)
@@ -216,7 +219,7 @@ def main(
         {
             "kind": "scaling",
             "model": model_name,
-            "job": "gpu" + backend_suffix(),
+            "job": "gpu" + variant + backend_suffix(),
             "RUN_LEVEL": run_level,
             "MAIN_SEED": model.MAIN_SEED,
             "PARTICLE_J_GRID": particle_j_grid,
