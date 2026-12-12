@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-06T22:03:22+00:00",
+  "timestamp": "2026-12-11T22:53:21+00:00",
   "run_config": {
     "kind": "algorithms",
     "model": "dacca",
@@ -13,7 +13,7 @@
     "NP_FITR": 5000,
     "NP_EVAL": 5000,
     "NREPS_EVAL": 36,
-    "execution_time": 492.04084372520447,
+    "execution_time": 450.23397970199585,
     "platform": "gpu"
   },
   "results_history": [
@@ -21,7 +21,7 @@
       "method": "mif",
       "kind": "trace",
       "panel": false,
-      "execution_time": 92.37620711326599,
+      "execution_time": 74.50055050849915,
       "config": {
         "J": 5000,
         "M": 175,
@@ -34,7 +34,7 @@
       "method": "train",
       "kind": "trace",
       "panel": false,
-      "execution_time": 389.9253189563751,
+      "execution_time": 366.6626398563385,
       "config": {
         "optimizer": "Adam(clip_norm=None, scale=False, ls=False, c=0.1, max_ls_itn=10, beta1=0.9, beta2=0.999, epsilon=1e-08)",
         "J": 5000,
@@ -50,7 +50,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 7.264704465866089,
+      "execution_time": 6.889884948730469,
       "config": {
         "J": 5000,
         "reps": 36,
@@ -61,7 +61,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 2.4260823726654053,
+      "execution_time": 2.1349680423736572,
       "config": {
         "J": 5000,
         "reps": 36,
@@ -69,13 +69,13 @@
       }
     }
   ],
-  "pypomp_version": "1.4.0",
-  "pypomp_source": null,
-  "jax_version": "0.11.2",
+  "pypomp_version": "1.5.0rc1",
+  "pypomp_source": "file:///home/aaronabk/research/pypomp",
+  "jax_version": "0.12.1",
   "backend": "default",
   "cute_rng": null,
   "backend_reports": null,
-  "quant_git_sha": "392fa7b8fa6f5d13d6be92c09284bf794ac8e52a",
+  "quant_git_sha": "42d1c9084c5c29c00a9625b8b0dc539c5bbd8d2e",
   "hardware": {
     "cpu_model": "AMD EPYC 9575F 64-Core Processor",
     "nodelist": "gl1809",
@@ -85,7 +85,7 @@
     "cuda:0"
   ],
   "slurm": {
-    "job_id": "65580752",
+    "job_id": "841627",
     "partition": "gpu-rtx6000",
     "gpus": "rtx_pro_6000_blackwell:1",
     "gpu_type": "NVIDIA RTX PRO 6000 Blackwell Server Edition"

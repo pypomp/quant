@@ -1,24 +1,24 @@
 {
   "verdict": "PASS",
   "run_level": 4,
-  "pypomp_version": "1.4.0",
+  "pypomp_version": "1.5.0rc1",
   "checks": [
     {
       "check": "Final log-likelihood (KS)",
       "compared": "pypomp (GPU) vs R pomp",
-      "result": "D = 0.0583, p = 0.573",
+      "result": "D = 0.0500, p = 0.76",
       "verdict": "PASS"
     },
     {
       "check": "Final estimates: means",
       "compared": "pypomp (GPU) vs R pomp",
-      "result": "largest |z| = 0.61 (rho) of 6",
+      "result": "largest |z| = 1.31 (mu) of 6",
       "verdict": "PASS"
     },
     {
       "check": "Final estimates: distributions (KS)",
       "compared": "pypomp (GPU) vs R pomp",
-      "result": "smallest p = 0.305 (V_0) of 6",
+      "result": "smallest p = 0.302 (rho) of 6",
       "verdict": "PASS"
     },
     {
@@ -42,13 +42,13 @@
     {
       "check": "Final estimates: means",
       "compared": "pypomp (CPU) vs R pomp",
-      "result": "largest |z| = 0.63 (theta) of 6",
+      "result": "largest |z| = 1.44 (kappa) of 6",
       "verdict": "PASS"
     },
     {
       "check": "Final estimates: distributions (KS)",
       "compared": "pypomp (CPU) vs R pomp",
-      "result": "smallest p = 0.573 (kappa) of 6",
+      "result": "smallest p = 0.226 (V_0) of 6",
       "verdict": "PASS"
     },
     {

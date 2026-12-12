@@ -199,7 +199,7 @@ def jax_filters(pf1, thetas, units, keys, J, gpu):
     """Run pf1(key, theta, unit) for every filter under jit(vmap).
 
     On a GPU the filters run in lax.map batches of about 3M particles, the batch size pypomp
-    1.4.0 uses for its own filters.
+    uses for its own filters.
     """
     import jax
     import jax.numpy as jnp

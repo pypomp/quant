@@ -20,14 +20,11 @@ MODELS = {
     "panel_measles": "Measles, 4-town panel",
     "spx": "S&P 500",
 }
-FAST = {"measles", "panel_measles"}
 CELLS = {
     "pypomp": "pypomp",
     "pypomp_cute": "pypomp, CuTe",
     "pfjax": "pfjax",
-    "pfjax_fast": "pfjax, PR",
     "cuthbert": "cuthbert",
-    "cuthbert_fast": "cuthbert, PR",
     "pydpf": "pydpf",
     "particles": "particles, 36 cores",
     "pypfilt": "pypfilt, 36 cores",
@@ -36,7 +33,7 @@ CPU_ONLY = {"particles", "pypfilt"}
 
 
 def cells(model):
-    return [c for c in CELLS if model in FAST or not c.endswith("_fast")]
+    return list(CELLS)
 
 
 def read(model, cell, workload="table"):

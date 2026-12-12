@@ -2016,7 +2016,7 @@ wheels = [
 
 [[package]]
 name = "pypomp"
-version = "1.4.0"
+version = "1.5.0rc1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cloudpickle" },
@@ -2026,9 +2026,9 @@ dependencies = [
     { name = "scipy" },
     { name = "xarray" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ad/1a/484ef45d80b486b6cea29651cfc16ce1b876e909eedb9b9ee42e6b1c0ab7/pypomp-1.4.0.tar.gz", hash = "sha256:7c677087260e2f7d19c2d2793986a35ab33b6e95644a262cea6643bdaebed50e", size = 7518955, upload-time = "2026-11-06T20:10:30.325Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/66/e8/6c34e0a08429fbc5f7ce3d7a835a6974c8994e9061c6037fe983315ff663/pypomp-1.5.0rc1.tar.gz", hash = "sha256:d61c6ddabe5adfb0b545228e8acf04ddd48ec53993185c3cf06100fcf32d536f", size = 7544408, upload-time = "2026-12-11T22:33:29.68Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1d/23/f5f0a76ab450b8a9af05b1ff76d6836724db8371dcd524e8c836cbbd10ff/pypomp-1.4.0-py3-none-any.whl", hash = "sha256:c7659f03d7b5a73f10d22ee2457d7ec327ab144c919d31f2e88dc034b0c29897", size = 6482019, upload-time = "2026-11-06T20:10:28.158Z" },
+    { url = "https://files.pythonhosted.org/packages/e0/77/02bc2842eaff828eba59f515a1182353fd2b08a4181e19d42594dc8fafee/pypomp-1.5.0rc1-py3-none-any.whl", hash = "sha256:d117a1b00fa7fe5c0289fc9c0da64a18d7a0fbc468c1d0231172d6b2821a248b", size = 6490996, upload-time = "2026-12-11T22:33:27.815Z" },
 ]
 
 [package.optional-dependencies]
@@ -2208,8 +2208,8 @@ requires-dist = [
     { name = "jupyterlab", specifier = ">=4.4.3" },
     { name = "matplotlib", specifier = ">=3.10.3" },
     { name = "plotnine", specifier = ">=0.14.0" },
-    { name = "pypomp", specifier = ">=1.4.0" },
-    { name = "pypomp", extras = ["cute"], marker = "extra == 'gpu'", specifier = ">=1.4.0" },
+    { name = "pypomp", specifier = ">=1.5.0rc1" },
+    { name = "pypomp", extras = ["cute"], marker = "extra == 'gpu'", specifier = ">=1.5.0rc1" },
     { name = "pyreadr", specifier = ">=0.5.0" },
     { name = "pyyaml", specifier = ">=6.0.2" },
     { name = "scipy", specifier = ">=1.16.1" },

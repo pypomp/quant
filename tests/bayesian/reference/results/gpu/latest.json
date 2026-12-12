@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-06T23:37:51+00:00",
+  "timestamp": "2026-12-11T23:23:34+00:00",
   "run_config": {
     "kind": "reference",
     "model": "sir",
@@ -26,9 +26,9 @@
         0.8
       ]
     },
-    "grid_time": 111.68296909332275,
-    "rejection_time": 46.6758246421814,
-    "execution_time": 158.35879373550415,
+    "grid_time": 116.86262631416321,
+    "rejection_time": 36.76638579368591,
+    "execution_time": 153.62901210784912,
     "platform": "gpu"
   },
   "results_history": [
@@ -36,7 +36,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 15.519237279891968,
+      "execution_time": 13.182416677474976,
       "config": {
         "J": 5000,
         "reps": 3,
@@ -47,7 +47,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 5.647736072540283,
+      "execution_time": 6.161260604858398,
       "config": {
         "J": 5000,
         "reps": 3,
@@ -58,7 +58,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 5.646284341812134,
+      "execution_time": 6.120861053466797,
       "config": {
         "J": 5000,
         "reps": 3,
@@ -69,7 +69,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 5.649717807769775,
+      "execution_time": 6.0878167152404785,
       "config": {
         "J": 5000,
         "reps": 3,
@@ -80,7 +80,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 5.644758701324463,
+      "execution_time": 6.086008071899414,
       "config": {
         "J": 5000,
         "reps": 3,
@@ -91,7 +91,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 5.6477062702178955,
+      "execution_time": 6.083865642547607,
       "config": {
         "J": 5000,
         "reps": 3,
@@ -102,7 +102,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 5.648311614990234,
+      "execution_time": 6.08490777015686,
       "config": {
         "J": 5000,
         "reps": 3,
@@ -113,7 +113,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 5.6400673389434814,
+      "execution_time": 6.085385322570801,
       "config": {
         "J": 5000,
         "reps": 3,
@@ -124,7 +124,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 5.648187160491943,
+      "execution_time": 6.082288503646851,
       "config": {
         "J": 5000,
         "reps": 3,
@@ -135,7 +135,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 5.64096212387085,
+      "execution_time": 6.0816850662231445,
       "config": {
         "J": 5000,
         "reps": 3,
@@ -146,7 +146,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 5.647591590881348,
+      "execution_time": 6.079837083816528,
       "config": {
         "J": 5000,
         "reps": 3,
@@ -157,7 +157,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 5.64026951789856,
+      "execution_time": 6.076561689376831,
       "config": {
         "J": 5000,
         "reps": 3,
@@ -168,7 +168,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 5.646941184997559,
+      "execution_time": 6.075745582580566,
       "config": {
         "J": 5000,
         "reps": 3,
@@ -179,7 +179,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 5.639940977096558,
+      "execution_time": 6.078152656555176,
       "config": {
         "J": 5000,
         "reps": 3,
@@ -190,7 +190,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 5.640975475311279,
+      "execution_time": 6.0746166706085205,
       "config": {
         "J": 5000,
         "reps": 3,
@@ -201,7 +201,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 5.64794659614563,
+      "execution_time": 6.075660228729248,
       "config": {
         "J": 5000,
         "reps": 3,
@@ -212,7 +212,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 5.640007257461548,
+      "execution_time": 6.078647136688232,
       "config": {
         "J": 5000,
         "reps": 3,
@@ -223,7 +223,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 5.641392230987549,
+      "execution_time": 6.073911190032959,
       "config": {
         "J": 5000,
         "reps": 3,
@@ -231,23 +231,23 @@
       }
     }
   ],
-  "pypomp_version": "1.4.0",
-  "pypomp_source": null,
-  "jax_version": "0.11.2",
+  "pypomp_version": "1.5.0rc1",
+  "pypomp_source": "file:///home/aaronabk/research/pypomp",
+  "jax_version": "0.12.1",
   "backend": "default",
   "cute_rng": null,
   "backend_reports": null,
-  "quant_git_sha": "392fa7b8fa6f5d13d6be92c09284bf794ac8e52a",
+  "quant_git_sha": "42d1c9084c5c29c00a9625b8b0dc539c5bbd8d2e",
   "hardware": {
     "cpu_model": "AMD EPYC 9575F 64-Core Processor",
-    "nodelist": "gl1805",
+    "nodelist": "gl1809",
     "cores": 128
   },
   "devices": [
     "cuda:0"
   ],
   "slurm": {
-    "job_id": "65587901",
+    "job_id": "841630",
     "partition": "gpu-rtx6000",
     "gpus": "rtx_pro_6000_blackwell:1",
     "gpu_type": "NVIDIA RTX PRO 6000 Blackwell Server Edition"

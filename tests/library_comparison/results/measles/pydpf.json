@@ -7,8 +7,8 @@
  "J": 5000,
  "nthetas": 36,
  "nreps": 36,
- "cold_s": 55.7696,
- "warm_s": 49.7673,
+ "cold_s": 58.4794,
+ "warm_s": 51.9026,
  "loglik": [
   [
    -4035.777,
@@ -1383,8 +1383,8 @@
   "pydpf": "1.2.3",
   "torch": "2.13.0+cu129"
  },
- "host": "gl1801.arc-ts.umich.edu",
+ "host": "gl1809.arc-ts.umich.edu",
  "python": "3.14.7",
- "when": "2026-11-23T23:30:44+00:00",
+ "when": "2026-12-11T23:30:56+00:00",
  "torch_device": "NVIDIA RTX PRO 6000 Blackwell Server Edition"
 }

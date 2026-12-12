@@ -1,4 +1,4 @@
 stage,seconds
-native_dt0.0001 (includes JAX compilation),2.3037775149568915
-native_dt0.002 (includes JAX compilation),1.5508007174357772
-native_dt0.02 (includes JAX compilation),1.5048305056989193
+native_dt0.0001 (includes JAX compilation),2.187410017475486
+native_dt0.002 (includes JAX compilation),1.69107760861516
+native_dt0.02 (includes JAX compilation),1.6961386278271675

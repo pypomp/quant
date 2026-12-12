@@ -6,7 +6,7 @@ Results are in [TABLE.md](TABLE.md) and `table.csv`, which the paper reads.
 
 | Library | Backend | Device | Resampling, every observation |
 |---|---|---|---|
-| pypomp 1.4.0 | JAX | GPU | systematic |
+| pypomp 1.5.0rc1 (c192cfb) | JAX | GPU | systematic |
 | pfjax 0.0.3rc1 at 5b52b50 | JAX | GPU | multinomial (the only resampler it ships) |
 | cuthbert 0.1.1 | JAX | GPU | systematic |
 | pydpf 1.2.3 | PyTorch, `torch.compile` | GPU | systematic |
@@ -42,10 +42,10 @@ Any adapter takes `--workload quick` for a smoke test (results go to `results/qu
   run inside it.
 - JAX and PyTorch run in float32, particles and pypfilt in float64.
 - The JAX libraries run all filters under `jit(vmap)`, in batches of about 3M particles on the
-  GPU (pypomp 1.4.0's batch size); pydpf runs them as its batch dimension.
-- Measles: pypomp draws with its inverse-CDF samplers. pfjax and cuthbert run twice, with
-  `jax.random`'s exact samplers (`pfjax`, `cuthbert`) and with pypomp's (`*_fast`, PR in the
-  paper). pydpf, particles and pypfilt use their framework's exact samplers.
+  GPU (pypomp's batch size); pydpf runs them as its batch dimension.
+- Measles: pypomp, pfjax and cuthbert draw with pypomp's inverse-CDF samplers
+  (`pypomp.models.measles._samplers`, built on `pypomp.random`). pydpf, particles and pypfilt
+  use their framework's exact samplers.
 - Table times are the second call (compiled) and the first call (with compilation). For
   particles and pypfilt, which run only on CPUs, the time is one filter on one core, times
   the number of filters, divided by 36.

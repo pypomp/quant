@@ -10,12 +10,6 @@ LOG_TOL = math.log(TOL)
 LOG_HALF = math.log(0.5)
 
 
-def euler_probs(r0, dt):
-    rs = r0 + MU
-    scale = (1.0 - jnp.exp(-rs * dt)) / rs
-    return r0 * scale, MU * scale
-
-
 def _log1mexp(x):
     near_zero = x > LOG_HALF
     a = jnp.log(-jnp.expm1(jnp.where(near_zero, x, -1.0)))
@@ -52,17 +46,11 @@ class Model:
             "coh": jnp.asarray(pad["coh"]),
             "nstep": jnp.asarray(data.nstep, dtype=jnp.int32),
         }
-        self.fast = args.samplers == "pypomp"
-        if self.fast:
-            from pypomp.models.measles import _samplers
+        from pypomp.models.measles import _samplers
 
-            self.smp = _samplers
-            self.n_uniforms = _samplers.N_GAMMA_UNIFORMS + 7
-        self.meta = {
-            "samplers": "pypomp.random inverse-CDF"
-            if self.fast
-            else "jax.random exact",
-        }
+        self.smp = _samplers
+        self.n_uniforms = _samplers.N_GAMMA_UNIFORMS + 7
+        self.meta = {"samplers": "pypomp.random inverse-CDF"}
         assert np.all(data.nstep > 0)
 
     def inputs(self, u):
@@ -85,37 +73,22 @@ class Model:
         return br, beta
 
     def _step(self, r, x, th, dt, pop, b, term, coh):
-        """One Euler step; r is a PRNG key (jax samplers) or pre-drawn uniforms (pypomp samplers)."""
+        """One Euler step from pre-drawn uniforms r, through pypomp's inverse-CDF samplers."""
         I = self.I
         br, beta = self._rates(th, dt, b, term, coh)
         S, E, Ii, R, W, C = x
         s2 = th[I["sigmaSE"]] ** 2
-        if self.fast:
-            smp = self.smp
-            Sv, Ev, Iv = x[0:1], x[1:2], x[2:3]  # smp helpers expect a particle axis
-            foi = beta * (Iv + th[I["iota"]]) / pop
-            u_gamma, u = r[: smp.N_GAMMA_UNIFORMS], r[smp.N_GAMMA_UNIFORMS :]
-            dw = smp.gamma(u_gamma, dt / s2)[0] * s2
-            births = smp.poisson(u[0], br * dt)[0]
-            tS0, tS1 = smp.euler_exits(u[1], u[2], Sv, foi * dw / dt, MU, dt)
-            tE0, tE1 = smp.euler_exits(u[3], u[4], Ev, th[I["sigma"]], MU, dt)
-            tI0, tI1 = smp.euler_exits(u[5], u[6], Iv, th[I["gamma"]], MU, dt)
-            x0 = jnp.stack([tS0[0], tE0[0], tI0[0]])
-            x1 = jnp.stack([tS1[0], tE1[0], tI1[0]])
-        else:
-            foi = beta * (Ii + th[I["iota"]]) / pop
-            kg, kp, kb0, kb1 = jax.random.split(r, 4)
-            dw = jax.random.gamma(kg, dt / s2) * s2
-            births = jax.random.poisson(kp, br * dt).astype(jnp.float32)
-            p0, p1 = euler_probs(
-                jnp.stack([foi * dw / dt, th[I["sigma"]], th[I["gamma"]]]), dt
-            )
-            n = jnp.stack([S, E, Ii])
-            x0 = jax.random.binomial(kb0, n, jnp.clip(p0, 0.0, 1.0))
-            prem = 1.0 - p0
-            x1 = jax.random.binomial(
-                kb1, n - x0, jnp.clip(p1 / jnp.where(prem > 0.0, prem, 1.0), 0.0, 1.0)
-            )
+        smp = self.smp
+        Sv, Ev, Iv = x[0:1], x[1:2], x[2:3]  # smp helpers expect a particle axis
+        foi = beta * (Iv + th[I["iota"]]) / pop
+        u_gamma, u = r[: smp.N_GAMMA_UNIFORMS], r[smp.N_GAMMA_UNIFORMS :]
+        dw = smp.gamma(u_gamma, dt / s2)[0] * s2
+        births = smp.poisson(u[0], br * dt)[0]
+        tS0, tS1 = smp.euler_exits(u[1], u[2], Sv, foi * dw / dt, MU, dt)
+        tE0, tE1 = smp.euler_exits(u[3], u[4], Ev, th[I["sigma"]], MU, dt)
+        tI0, tI1 = smp.euler_exits(u[5], u[6], Iv, th[I["gamma"]], MU, dt)
+        x0 = jnp.stack([tS0[0], tE0[0], tI0[0]])
+        x1 = jnp.stack([tS1[0], tE1[0], tI1[0]])
         S = S + births - x0[0] - x1[0]
         E = E + x0[0] - x0[1] - x1[1]
         Ii = Ii + x0[1] - x0[2] - x1[2]
@@ -131,7 +104,7 @@ class Model:
         def body(j, carry):
             x, key = carry
             key, sub = jax.random.split(key)
-            r = jax.random.uniform(sub, (self.n_uniforms, 1)) if self.fast else sub
+            r = jax.random.uniform(sub, (self.n_uniforms, 1))
             x = self._step(
                 r,
                 x,

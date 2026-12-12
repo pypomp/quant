@@ -4,24 +4,12 @@ float32, multinomial resampling at every observation (the only resampler pfjax s
 pf_init draws x0 and pushes it through the first interval before weighting, so the filter
 targets p(y_1..y_T) like pypomp.
 
-    python bench_pfjax.py <model> [--samplers pypomp] [--workload table|check|quick]
+    python bench_pfjax.py <model> [--workload table|check|quick]
 """
 
 import harness as H
 
-
-def extra(p):
-    p.add_argument(
-        "--samplers",
-        choices=["jax", "pypomp"],
-        default="jax",
-        help="measles: jax.random's exact samplers, or the inverse-CDF samplers pypomp's model uses",
-    )
-
-
-args = H.parse_args("pfjax", extra=extra)
-if args.samplers == "pypomp" and not args.model.endswith("measles"):
-    raise SystemExit("--samplers pypomp is for the measles models")
+args = H.parse_args("pfjax")
 
 import jax
 import jax.numpy as jnp
@@ -64,10 +52,9 @@ units = jnp.asarray([u for i, r, u in tasks], dtype=jnp.int32)
 keys = jax.random.split(jax.random.key(args.seed), len(tasks))
 run, chunk = H.jax_filters(pf1, thetas, units, keys, args.J, args.device == "gpu")
 ll, cold, warm = H.timed_calls(run)
-cell = "pfjax_fast" if args.samplers == "pypomp" else "pfjax"
 H.record(
     args,
-    cell,
+    "pfjax",
     "pfjax",
     ll,
     cold,

@@ -6,24 +6,12 @@ theta (as cuthbert's examples do) and each observation's model inputs carry its 
 cuthbert draws x0 unweighted and weights after each propagation, so it targets p(y_1..y_T).
 cuthbert lives in its own env, .venv-ssm.
 
-    python bench_cuthbert.py <model> [--samplers pypomp] [--workload table|check|quick]
+    python bench_cuthbert.py <model> [--workload table|check|quick]
 """
 
 import harness as H
 
-
-def extra(p):
-    p.add_argument(
-        "--samplers",
-        choices=["jax", "pypomp"],
-        default="jax",
-        help="measles: jax.random's exact samplers, or the inverse-CDF samplers pypomp's model uses",
-    )
-
-
-args = H.parse_args("cuthbert", extra=extra)
-if args.samplers == "pypomp" and not args.model.endswith("measles"):
-    raise SystemExit("--samplers pypomp is for the measles models")
+args = H.parse_args("cuthbert")
 
 import cuthbert
 import jax
@@ -59,10 +47,9 @@ units = jnp.asarray([u for i, r, u in tasks], dtype=jnp.int32)
 keys = jax.random.split(jax.random.key(args.seed), len(tasks))
 run, chunk = H.jax_filters(pf1, thetas, units, keys, args.J, args.device == "gpu")
 ll, cold, warm = H.timed_calls(run)
-cell = "cuthbert_fast" if args.samplers == "pypomp" else "cuthbert"
 H.record(
     args,
-    cell,
+    "cuthbert",
     "cuthbert",
     ll,
     cold,

@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-06T21:13:11+00:00",
+  "timestamp": "2026-12-11T18:45:59+00:00",
   "run_config": {
     "kind": "loglik",
     "model": "blowflies",
@@ -24,7 +24,7 @@
       "run.py": "b5dc52ee4b55208d785d3e6e8592c43426fa91c92190651872c5e85d691ecdfb",
       "model.py": "8bc8c8f334fdc785ab0abceed374cd8f654440964d376da59397812ad5466728"
     },
-    "execution_time_including_compilation": 875.425720255007,
+    "execution_time_including_compilation": 610.746933285147,
     "optimization_performed": false,
     "pathwise_ad_supported": false
   },
@@ -33,7 +33,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 875.4190814495087,
+      "execution_time": 610.7426180839539,
       "config": {
         "J": 5000,
         "reps": 100,
@@ -41,23 +41,23 @@
       }
     }
   ],
-  "pypomp_version": "1.4.0",
-  "pypomp_source": null,
-  "jax_version": "0.11.2",
+  "pypomp_version": "1.5.0rc1",
+  "pypomp_source": "file:///home/aaronabk/research/pypomp",
+  "jax_version": "0.12.1",
   "backend": "default",
   "cute_rng": null,
   "backend_reports": null,
-  "quant_git_sha": "392fa7b8fa6f5d13d6be92c09284bf794ac8e52a",
+  "quant_git_sha": "42d1c9084c5c29c00a9625b8b0dc539c5bbd8d2e",
   "hardware": {
     "cpu_model": "Intel(R) Xeon(R) Gold 6154 CPU @ 3.00GHz",
-    "nodelist": "gl3015",
+    "nodelist": "gl3023",
     "cores": 1
   },
   "devices": [
     "cpu:0"
   ],
   "slurm": {
-    "job_id": "65580773",
+    "job_id": "841631",
     "partition": "standard",
     "cpus": "1"
   }

@@ -4,18 +4,18 @@
     "spx": {
       "verdict": "PASS",
       "run_level": 4,
-      "pypomp_version": "1.4.0",
+      "pypomp_version": "1.5.0rc1",
       "checks": [
         {
           "check": "Mean log-likelihood",
           "compared": "pypomp (GPU) vs R pomp",
-          "result": "difference +0.024 nats (SE 0.051), z = +0.47",
+          "result": "difference +0.068 nats (SE 0.051), z = +1.33",
           "verdict": "PASS"
         },
         {
           "check": "Distribution (KS)",
           "compared": "pypomp (GPU) vs R pomp",
-          "result": "D = 0.0192, p = 0.523",
+          "result": "D = 0.0250, p = 0.211",
           "verdict": "PASS"
         },
         {
@@ -35,18 +35,18 @@
     "dacca": {
       "verdict": "PASS",
       "run_level": 4,
-      "pypomp_version": "1.4.0",
+      "pypomp_version": "1.5.0rc1",
       "checks": [
         {
           "check": "Mean log-likelihood",
           "compared": "pypomp (GPU) vs R pomp",
-          "result": "difference -0.002 nats (SE 0.019), z = -0.12",
+          "result": "difference -0.014 nats (SE 0.019), z = -0.77",
           "verdict": "PASS"
         },
         {
           "check": "Distribution (KS)",
           "compared": "pypomp (GPU) vs R pomp",
-          "result": "D = 0.0153, p = 0.795",
+          "result": "D = 0.0150, p = 0.813",
           "verdict": "PASS"
         },
         {
@@ -145,102 +145,102 @@
     "panel_measles": {
       "verdict": "PASS",
       "run_level": 4,
-      "pypomp_version": "1.4.0",
+      "pypomp_version": "1.5.0rc1",
       "checks": [
         {
           "check": "Mean log-likelihood",
           "compared": "Cardiff: pypomp (GPU) vs R panelPomp",
-          "result": "difference +0.082 nats (SE 0.052), z = +1.57",
+          "result": "difference +0.101 nats (SE 0.052), z = +1.94",
           "verdict": "PASS"
         },
         {
           "check": "Distribution (KS)",
           "compared": "Cardiff: pypomp (GPU) vs R panelPomp",
-          "result": "D = 0.0214, p = 0.383",
+          "result": "D = 0.0261, p = 0.172",
           "verdict": "PASS"
         },
         {
           "check": "Mean log-likelihood",
           "compared": "Halesworth: pypomp (GPU) vs R panelPomp",
-          "result": "difference -0.040 nats (SE 0.031), z = -1.28",
+          "result": "difference +0.009 nats (SE 0.032), z = +0.28",
           "verdict": "PASS"
         },
         {
           "check": "Distribution (KS)",
           "compared": "Halesworth: pypomp (GPU) vs R panelPomp",
-          "result": "D = 0.0222, p = 0.336",
+          "result": "D = 0.0178, p = 0.62",
           "verdict": "PASS"
         },
         {
           "check": "Mean log-likelihood",
           "compared": "Hastings: pypomp (GPU) vs R panelPomp",
-          "result": "difference +0.009 nats (SE 0.044), z = +0.20",
+          "result": "difference +0.037 nats (SE 0.044), z = +0.85",
           "verdict": "PASS"
         },
         {
           "check": "Distribution (KS)",
           "compared": "Hastings: pypomp (GPU) vs R panelPomp",
-          "result": "D = 0.0139, p = 0.878",
+          "result": "D = 0.0228, p = 0.308",
           "verdict": "PASS"
         },
         {
           "check": "Mean log-likelihood",
           "compared": "London: pypomp (GPU) vs R panelPomp",
-          "result": "difference -0.169 nats (SE 0.070), z = -2.44",
+          "result": "difference -0.178 nats (SE 0.070), z = -2.56",
           "verdict": "PASS"
         },
         {
           "check": "Distribution (KS)",
           "compared": "London: pypomp (GPU) vs R panelPomp",
-          "result": "D = 0.0356, p = 0.0211",
+          "result": "D = 0.0411, p = 0.00455",
           "verdict": "PASS"
         },
         {
           "check": "Mean log-likelihood",
           "compared": "Cardiff: pypomp (GPU, CuTe philox) vs R panelPomp",
-          "result": "difference +0.108 nats (SE 0.053), z = +2.03",
+          "result": "difference +0.137 nats (SE 0.053), z = +2.59",
           "verdict": "PASS"
         },
         {
           "check": "Distribution (KS)",
           "compared": "Cardiff: pypomp (GPU, CuTe philox) vs R panelPomp",
-          "result": "D = 0.0317, p = 0.0541",
+          "result": "D = 0.0367, p = 0.0158",
           "verdict": "PASS"
         },
         {
           "check": "Mean log-likelihood",
           "compared": "Halesworth: pypomp (GPU, CuTe philox) vs R panelPomp",
-          "result": "difference +0.043 nats (SE 0.031), z = +1.37",
+          "result": "difference +0.028 nats (SE 0.032), z = +0.89",
           "verdict": "PASS"
         },
         {
           "check": "Distribution (KS)",
           "compared": "Halesworth: pypomp (GPU, CuTe philox) vs R panelPomp",
-          "result": "D = 0.0203, p = 0.45",
+          "result": "D = 0.0153, p = 0.795",
           "verdict": "PASS"
         },
         {
           "check": "Mean log-likelihood",
           "compared": "Hastings: pypomp (GPU, CuTe philox) vs R panelPomp",
-          "result": "difference -0.002 nats (SE 0.044), z = -0.05",
+          "result": "difference -0.039 nats (SE 0.043), z = -0.90",
           "verdict": "PASS"
         },
         {
           "check": "Distribution (KS)",
           "compared": "Hastings: pypomp (GPU, CuTe philox) vs R panelPomp",
-          "result": "D = 0.0158, p = 0.758",
+          "result": "D = 0.0183, p = 0.581",
           "verdict": "PASS"
         },
         {
           "check": "Mean log-likelihood",
           "compared": "London: pypomp (GPU, CuTe philox) vs R panelPomp",
-          "result": "difference -0.134 nats (SE 0.069), z = -1.94",
+          "result": "difference -0.153 nats (SE 0.069), z = -2.21",
           "verdict": "PASS"
         },
         {
           "check": "Distribution (KS)",
           "compared": "London: pypomp (GPU, CuTe philox) vs R panelPomp",
-          "result": "D = 0.0283, p = 0.111",
+          "result": "D = 0.0322, p = 0.0476",
           "verdict": "PASS"
         }
       ]

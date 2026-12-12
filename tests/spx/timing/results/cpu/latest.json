@@ -1,15 +1,15 @@
 {
-  "timestamp": "2026-11-06T20:57:54+00:00",
-  "pypomp_version": "1.4.0",
-  "pypomp_source": null,
-  "jax_version": "0.11.2",
+  "timestamp": "2026-12-11T18:39:04+00:00",
+  "pypomp_version": "1.5.0rc1",
+  "pypomp_source": "file:///home/aaronabk/research/pypomp",
+  "jax_version": "0.12.1",
   "backend": "default",
   "cute_rng": null,
   "backend_reports": null,
-  "quant_git_sha": "392fa7b8fa6f5d13d6be92c09284bf794ac8e52a",
+  "quant_git_sha": "42d1c9084c5c29c00a9625b8b0dc539c5bbd8d2e",
   "hardware": {
     "cpu_model": "Intel(R) Xeon(R) Gold 6154 CPU @ 3.00GHz",
-    "nodelist": "gl3354",
+    "nodelist": "gl3312",
     "cores": 36
   },
   "devices": [
@@ -51,7 +51,7 @@
     "cpu:35"
   ],
   "slurm": {
-    "job_id": "65580735",
+    "job_id": "841599",
     "partition": "standard",
     "cpus": "36"
   },
@@ -67,8 +67,8 @@
     "NREPS": 24
   },
   "timings": {
-    "mif": 280.962242603302,
-    "pfilter_cold": 7.770478963851929,
-    "pfilter_warm": 7.799829959869385
+    "mif": 203.02061128616333,
+    "pfilter_cold": 7.126668453216553,
+    "pfilter_warm": 5.902187347412109
   }
 }

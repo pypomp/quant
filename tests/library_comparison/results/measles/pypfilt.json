@@ -7,8 +7,8 @@
  "J": 5000,
  "nthetas": 1,
  "nreps": 1,
- "cold_s": 28.3561,
- "warm_s": 28.3176,
+ "cold_s": 26.7928,
+ "warm_s": 26.781,
  "loglik": [
   [
    -4034.234
@@ -19,8 +19,8 @@
   "numpy": "2.5.5",
   "scipy": "1.18.1"
  },
- "host": "gl3352.arc-ts.umich.edu",
+ "host": "gl3074.arc-ts.umich.edu",
  "python": "3.14.7",
- "when": "2026-11-23T23:07:07+00:00",
+ "when": "2026-12-11T18:45:06+00:00",
  "procs": 1
 }

@@ -13,16 +13,13 @@ cd "${SLURM_SUBMIT_DIR:-$(dirname "$0")}"
 M=$1
 shift
 CELLS=${*:-pypomp pypomp_cute pfjax cuthbert pydpf}
-[ $# = 0 ] && [[ $M == *measles ]] && CELLS="$CELLS pfjax_fast cuthbert_fast"
 nvidia-smi --query-gpu=name,driver_version --format=csv,noheader
 for c in $CELLS; do
   case $c in
     pypomp) cmd=(.venv-jax/bin/python bench_pypomp.py "$M") ;;
     pypomp_cute) cmd=(.venv-jax/bin/python bench_pypomp.py "$M" --backend cute) ;;
     pfjax) cmd=(.venv-jax/bin/python bench_pfjax.py "$M") ;;
-    pfjax_fast) cmd=(.venv-jax/bin/python bench_pfjax.py "$M" --samplers pypomp) ;;
     cuthbert) cmd=(.venv-ssm/bin/python bench_cuthbert.py "$M") ;;
-    cuthbert_fast) cmd=(.venv-ssm/bin/python bench_cuthbert.py "$M" --samplers pypomp) ;;
     pydpf) cmd=(.venv-torch/bin/python bench_pydpf.py "$M") ;;
     *) echo "unknown cell $c"; exit 2 ;;
   esac

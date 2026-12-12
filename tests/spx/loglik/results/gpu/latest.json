@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-06T20:55:22+00:00",
+  "timestamp": "2026-12-11T18:42:27+00:00",
   "run_config": {
     "kind": "loglik",
     "model": "spx",
@@ -11,7 +11,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 8.45845627784729,
+      "execution_time": 8.138684749603271,
       "config": {
         "J": 1000,
         "reps": 3600,
@@ -19,23 +19,23 @@
       }
     }
   ],
-  "pypomp_version": "1.4.0",
-  "pypomp_source": null,
-  "jax_version": "0.11.2",
+  "pypomp_version": "1.5.0rc1",
+  "pypomp_source": "file:///home/aaronabk/research/pypomp",
+  "jax_version": "0.12.1",
   "backend": "default",
   "cute_rng": null,
   "backend_reports": null,
-  "quant_git_sha": "392fa7b8fa6f5d13d6be92c09284bf794ac8e52a",
+  "quant_git_sha": "42d1c9084c5c29c00a9625b8b0dc539c5bbd8d2e",
   "hardware": {
     "cpu_model": "Intel(R) Xeon(R) Gold 6148 CPU @ 2.40GHz",
-    "nodelist": "gl1000",
+    "nodelist": "gl1014",
     "cores": 40
   },
   "devices": [
     "cuda:0"
   ],
   "slurm": {
-    "job_id": "65580736",
+    "job_id": "841604",
     "partition": "gpu",
     "gpus": "v100:1",
     "gpu_type": "Tesla V100-PCIE-16GB"

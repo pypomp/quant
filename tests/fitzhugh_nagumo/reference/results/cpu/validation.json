@@ -281,7 +281,7 @@
       ],
       "max_absolute_state_error": 5.551115123125783e-17,
       "max_absolute_voltage_error_vs_package": 5.204170427930421e-17,
-      "jax_covariance_max_relative_error_vs_quadrature": 1.434735472343793e-16,
+      "jax_covariance_max_relative_error_vs_quadrature": 2.4627409977673965e-16,
       "author_package_covariance_max_absolute_error_vs_quadrature": 7.558922021297376e-18,
       "author_package_covariance_max_relative_error_vs_quadrature": 3.2008948387990025e-13,
       "author_experiment_covariance_max_relative_error_vs_quadrature": 3.750398524706675e-13,
@@ -303,7 +303,7 @@
       ],
       "max_absolute_state_error": 3.9968028886505635e-15,
       "max_absolute_voltage_error_vs_package": 3.9968028886505635e-15,
-      "jax_covariance_max_relative_error_vs_quadrature": 1.434735472343793e-16,
+      "jax_covariance_max_relative_error_vs_quadrature": 2.4627409977673965e-16,
       "author_package_covariance_max_absolute_error_vs_quadrature": 7.558922021297376e-18,
       "author_package_covariance_max_relative_error_vs_quadrature": 3.2008948387990025e-13,
       "author_experiment_covariance_max_relative_error_vs_quadrature": 3.750398524706675e-13,
@@ -325,7 +325,7 @@
       ],
       "max_absolute_state_error": 3.3306690738754696e-16,
       "max_absolute_voltage_error_vs_package": 6.661338147750939e-16,
-      "jax_covariance_max_relative_error_vs_quadrature": 1.434735472343793e-16,
+      "jax_covariance_max_relative_error_vs_quadrature": 2.4627409977673965e-16,
       "author_package_covariance_max_absolute_error_vs_quadrature": 7.558922021297376e-18,
       "author_package_covariance_max_relative_error_vs_quadrature": 3.2008948387990025e-13,
       "author_experiment_covariance_max_relative_error_vs_quadrature": 3.750398524706675e-13,
@@ -347,7 +347,7 @@
       ],
       "max_absolute_state_error": 2.7755575615628914e-15,
       "max_absolute_voltage_error_vs_package": 2.7755575615628914e-15,
-      "jax_covariance_max_relative_error_vs_quadrature": 1.434735472343793e-16,
+      "jax_covariance_max_relative_error_vs_quadrature": 2.4627409977673965e-16,
       "author_package_covariance_max_absolute_error_vs_quadrature": 7.558922021297376e-18,
       "author_package_covariance_max_relative_error_vs_quadrature": 3.2008948387990025e-13,
       "author_experiment_covariance_max_relative_error_vs_quadrature": 3.750398524706675e-13,
@@ -369,7 +369,7 @@
       ],
       "max_absolute_state_error": 4.996003610813204e-16,
       "max_absolute_voltage_error_vs_package": 4.440892098500626e-16,
-      "jax_covariance_max_relative_error_vs_quadrature": 1.434735472343793e-16,
+      "jax_covariance_max_relative_error_vs_quadrature": 2.4627409977673965e-16,
       "author_package_covariance_max_absolute_error_vs_quadrature": 7.558922021297376e-18,
       "author_package_covariance_max_relative_error_vs_quadrature": 3.2008948387990025e-13,
       "author_experiment_covariance_max_relative_error_vs_quadrature": 3.750398524706675e-13,
@@ -391,7 +391,7 @@
       ],
       "max_absolute_state_error": 4.884981308350689e-15,
       "max_absolute_voltage_error_vs_package": 4.884981308350689e-15,
-      "jax_covariance_max_relative_error_vs_quadrature": 1.434735472343793e-16,
+      "jax_covariance_max_relative_error_vs_quadrature": 2.4627409977673965e-16,
       "author_package_covariance_max_absolute_error_vs_quadrature": 7.558922021297376e-18,
       "author_package_covariance_max_relative_error_vs_quadrature": 3.2008948387990025e-13,
       "author_experiment_covariance_max_relative_error_vs_quadrature": 3.750398524706675e-13,
@@ -809,7 +809,7 @@
       ],
       "max_absolute_state_error": 1.5612511283791264e-17,
       "max_absolute_voltage_error_vs_package": 3.3881317890172014e-20,
-      "jax_covariance_max_relative_error_vs_quadrature": 3.798563391819803e-16,
+      "jax_covariance_max_relative_error_vs_quadrature": 2.161014603753933e-16,
       "author_package_covariance_max_absolute_error_vs_quadrature": 1.860427277832857e-15,
       "author_package_covariance_max_relative_error_vs_quadrature": 4.55649038414623e-06,
       "author_experiment_covariance_max_relative_error_vs_quadrature": 2.8641460971443794e-06,
@@ -831,7 +831,7 @@
       ],
       "max_absolute_state_error": 2.1510571102112408e-16,
       "max_absolute_voltage_error_vs_package": 1.8865117801247777e-17,
-      "jax_covariance_max_relative_error_vs_quadrature": 3.798563391819803e-16,
+      "jax_covariance_max_relative_error_vs_quadrature": 2.161014603753933e-16,
       "author_package_covariance_max_absolute_error_vs_quadrature": 1.860427277832857e-15,
       "author_package_covariance_max_relative_error_vs_quadrature": 4.55649038414623e-06,
       "author_experiment_covariance_max_relative_error_vs_quadrature": 2.8641460971443794e-06,
@@ -853,7 +853,7 @@
       ],
       "max_absolute_state_error": 9.992007221626409e-16,
       "max_absolute_voltage_error_vs_package": 5.551115123125783e-16,
-      "jax_covariance_max_relative_error_vs_quadrature": 3.798563391819803e-16,
+      "jax_covariance_max_relative_error_vs_quadrature": 2.161014603753933e-16,
       "author_package_covariance_max_absolute_error_vs_quadrature": 1.860427277832857e-15,
       "author_package_covariance_max_relative_error_vs_quadrature": 4.55649038414623e-06,
       "author_experiment_covariance_max_relative_error_vs_quadrature": 2.8641460971443794e-06,
@@ -875,7 +875,7 @@
       ],
       "max_absolute_state_error": 4.218847493575595e-15,
       "max_absolute_voltage_error_vs_package": 1.5543122344752192e-15,
-      "jax_covariance_max_relative_error_vs_quadrature": 3.798563391819803e-16,
+      "jax_covariance_max_relative_error_vs_quadrature": 2.161014603753933e-16,
       "author_package_covariance_max_absolute_error_vs_quadrature": 1.860427277832857e-15,
       "author_package_covariance_max_relative_error_vs_quadrature": 4.55649038414623e-06,
       "author_experiment_covariance_max_relative_error_vs_quadrature": 2.8641460971443794e-06,
@@ -897,7 +897,7 @@
       ],
       "max_absolute_state_error": 4.440892098500626e-16,
       "max_absolute_voltage_error_vs_package": 3.3306690738754696e-16,
-      "jax_covariance_max_relative_error_vs_quadrature": 3.798563391819803e-16,
+      "jax_covariance_max_relative_error_vs_quadrature": 2.161014603753933e-16,
       "author_package_covariance_max_absolute_error_vs_quadrature": 1.860427277832857e-15,
       "author_package_covariance_max_relative_error_vs_quadrature": 4.55649038414623e-06,
       "author_experiment_covariance_max_relative_error_vs_quadrature": 2.8641460971443794e-06,
@@ -919,7 +919,7 @@
       ],
       "max_absolute_state_error": 2.6645352591003757e-15,
       "max_absolute_voltage_error_vs_package": 2.7755575615628914e-15,
-      "jax_covariance_max_relative_error_vs_quadrature": 3.798563391819803e-16,
+      "jax_covariance_max_relative_error_vs_quadrature": 2.161014603753933e-16,
       "author_package_covariance_max_absolute_error_vs_quadrature": 1.860427277832857e-15,
       "author_package_covariance_max_relative_error_vs_quadrature": 4.55649038414623e-06,
       "author_experiment_covariance_max_relative_error_vs_quadrature": 2.8641460971443794e-06,
@@ -1205,7 +1205,7 @@
       ],
       "max_absolute_state_error": 2.1649348980190553e-14,
       "max_absolute_voltage_error_vs_package": 2.1149748619109232e-14,
-      "jax_covariance_max_relative_error_vs_quadrature": 1.434735472343793e-16,
+      "jax_covariance_max_relative_error_vs_quadrature": 2.4627409977673965e-16,
       "author_package_covariance_max_absolute_error_vs_quadrature": 7.558922021297376e-18,
       "author_package_covariance_max_relative_error_vs_quadrature": 3.2008948387990025e-13,
       "author_experiment_covariance_max_relative_error_vs_quadrature": 3.750398524706675e-13,
@@ -1229,14 +1229,14 @@
       ],
       "paths_per_implementation": 4096,
       "jax_seed": 672013,
-      "elapsed_jax_seconds_including_compile": 2.3037775149568915,
+      "elapsed_jax_seconds_including_compile": 2.187410017475486,
       "R_mean": [
         -0.28581361351557744,
         0.12207046615458414
       ],
       "JAX_mean": [
-        -0.2842442080069807,
-        0.1211192159600852
+        -0.284244208006981,
+        0.12111921596008544
       ],
       "R_covariance": [
         [
@@ -1250,31 +1250,31 @@
       ],
       "JAX_covariance": [
         [
-          0.08200623830372963,
-          -0.018725351449879614
+          0.08200623830372983,
+          -0.018725351449879718
         ],
         [
-          -0.018725351449879614,
-          0.011021670895969792
+          -0.018725351449879718,
+          0.01102167089596985
         ]
       ],
       "mean_difference_combined_mcse": [
-        0.0063749763666831345,
-        0.002317924135582447
+        0.006374976366683138,
+        0.00231792413558245
       ],
       "mean_difference_z": [
-        0.2461821688937958,
-        -0.4103888388305322
+        0.2461821688937434,
+        -0.4103888388304239
       ],
       "covariance_difference_combined_mcse": [
-        0.0023504847811079417,
-        0.0007476068095454966,
-        0.00033954024995341223
+        0.002350484781107942,
+        0.0007476068095454971,
+        0.00033954024995341207
       ],
       "covariance_difference_z": [
-        -1.042461192764454,
-        -0.656158238102844,
-        0.10739951461939552
+        -1.0424611927643712,
+        -0.6561582381029828,
+        0.10739951461956418
       ],
       "ks_distance": [
         0.015869140625,
@@ -1318,24 +1318,24 @@
       ],
       "JAX_quantiles": [
         [
-          -0.7149222802121846,
-          -0.050104622623546355
+          -0.7149222802121835,
+          -0.05010462262354641
         ],
         [
-          -0.5013279368656773,
-          0.048717740554813
+          -0.5013279368656771,
+          0.04871774055481299
         ],
         [
           -0.3078880361092542,
-          0.11881291575660874
+          0.1188129157566085
         ],
         [
-          -0.087458535891705,
-          0.1913540739955679
+          -0.0874585358917049,
+          0.19135407399556775
         ],
         [
-          0.21728436639424525,
-          0.29742476608884505
+          0.2172843663942451,
+          0.2974247660888454
         ]
       ],
       "passed": true
@@ -1356,14 +1356,14 @@
       ],
       "paths_per_implementation": 4096,
       "jax_seed": 672014,
-      "elapsed_jax_seconds_including_compile": 1.5508007174357772,
+      "elapsed_jax_seconds_including_compile": 1.69107760861516,
       "R_mean": [
         -0.2909136377666977,
         0.12134937232585942
       ],
       "JAX_mean": [
-        -0.28092269944342607,
-        0.1174339505477365
+        -0.28092269944342624,
+        0.11743395054773653
       ],
       "R_covariance": [
         [
@@ -1377,12 +1377,12 @@
       ],
       "JAX_covariance": [
         [
-          0.08403689539663381,
+          0.08403689539663382,
           -0.01913221520723063
         ],
         [
           -0.01913221520723063,
-          0.011102669579377214
+          0.011102669579377215
         ]
       ],
       "mean_difference_combined_mcse": [
@@ -1390,18 +1390,18 @@
         0.002324893683045487
       ],
       "mean_difference_z": [
-        1.563427523523141,
-        -1.6841293890884168
+        1.563427523523115,
+        -1.6841293890884048
       ],
       "covariance_difference_combined_mcse": [
-        0.002370390607376375,
-        0.0007678693413801118,
-        0.00034296314566615113
+        0.0023703906073763753,
+        0.0007678693413801119,
+        0.0003429631456661512
       ],
       "covariance_difference_z": [
-        0.3392685071187197,
-        -0.8889980103768395,
-        0.19221910147377125
+        0.33926850711872547,
+        -0.8889980103768393,
+        0.19221910147377627
       ],
       "ks_distance": [
         0.0244140625,
@@ -1445,24 +1445,24 @@
       ],
       "JAX_quantiles": [
         [
-          -0.7161823963198108,
-          -0.05672240108871565
+          -0.716182396319811,
+          -0.05672240108871566
         ],
         [
           -0.5003598610645469,
-          0.04613058611137657
+          0.04613058611137655
         ],
         [
-          -0.3008511434890089,
-          0.11888612282923691
+          -0.30085114348900893,
+          0.11888612282923693
         ],
         [
-          -0.07763247638671684,
-          0.18839284842827697
+          -0.07763247638671689,
+          0.188392848428277
         ],
         [
-          0.2290808159405676,
-          0.2896491682908779
+          0.2290808159405677,
+          0.289649168290878
         ]
       ],
       "passed": true
@@ -1483,14 +1483,14 @@
       ],
       "paths_per_implementation": 4096,
       "jax_seed": 672015,
-      "elapsed_jax_seconds_including_compile": 1.5048305056989193,
+      "elapsed_jax_seconds_including_compile": 1.6961386278271675,
       "R_mean": [
         -0.2850784031245574,
         0.12085450667166091
       ],
       "JAX_mean": [
-        -0.2827896689956139,
-        0.1203145341602016
+        -0.282789668995614,
+        0.12031453416020162
       ],
       "R_covariance": [
         [
@@ -1504,31 +1504,31 @@
       ],
       "JAX_covariance": [
         [
-          0.08626166434712447,
+          0.08626166434712448,
           -0.01859875456490528
         ],
         [
           -0.01859875456490528,
-          0.011049468278657458
+          0.011049468278657463
         ]
       ],
       "mean_difference_combined_mcse": [
         0.0063871439172022045,
-        0.002334806418995535
+        0.0023348064189955354
       ],
       "mean_difference_z": [
-        0.3583345167437574,
-        -0.23127078419272487
+        0.3583345167437487,
+        -0.2312707841927189
       ],
       "covariance_difference_combined_mcse": [
-        0.002412763064344629,
-        0.0007719834489896123,
-        0.00035297936754381717
+        0.00241276306434463,
+        0.0007719834489896124,
+        0.0003529793675438172
       ],
       "covariance_difference_z": [
-        2.2482608367020918,
-        0.14112906101449257,
-        -0.6506734894331586
+        2.248260836702097,
+        0.14112906101449255,
+        -0.6506734894331437
       ],
       "ks_distance": [
         0.020263671875,
@@ -1573,23 +1573,23 @@
       "JAX_quantiles": [
         [
           -0.7266780096202601,
-          -0.05334762400534837
+          -0.053347624005348426
         ],
         [
           -0.5006513816089886,
-          0.047952858794571424
+          0.04795285879457141
         ],
         [
-          -0.3105787227195294,
+          -0.31057872271952947,
           0.12013143395196878
         ],
         [
-          -0.08562398887100543,
+          -0.08562398887100531,
           0.19133883215451777
         ],
         [
-          0.23947639373395652,
-          0.29281763018773305
+          0.23947639373395663,
+          0.2928176301877331
         ]
       ],
       "passed": true

@@ -5,12 +5,12 @@ workload; GPU cells are the time with the filter compiled, then the first call (
 compilation) in parentheses. `> 3,600` did not finish within an hour. CPU-only libraries:
 one filter's time on one core, times the number of filters, over 36 cores.
 
-| Model | pypomp | pypomp, CuTe | pfjax | pfjax, PR | cuthbert | cuthbert, PR | pydpf | particles, 36 cores | pypfilt, 36 cores |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Cholera, Dhaka | 1.7 (2.9) | 0.87 (4.1) | 2.4 (3.4) | n/a | 2.6 (3.7) | n/a | 6.4 (14.8) | 168 | 366 |
-| Measles, London | 5.9 (11.6) | 2.6 (5.0) | 325 (331) | 9.7 (18.7) | 330 (331) | 10.4 (16.2) | 49.8 (55.8) | 786 | 1,019 |
-| Measles, 4-town panel | 23.4 (29.9) | 9.6 (12.2) | 1,611 (1,618) | 39.6 (48.3) | 1,621 (1,624) | 43.5 (49.0) | 99.0 (107) | 2,174 | 2,937 |
-| S&P 500 | 0.27 (1.1) | 0.15 (1.1) | 0.59 (1.3) | n/a | 1.2 (1.9) | n/a | 0.65 (5.5) | 15.1 | 162 |
+| Model | pypomp | pypomp, CuTe | pfjax | cuthbert | pydpf | particles, 36 cores | pypfilt, 36 cores |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Cholera, Dhaka | 1.7 (2.6) | 0.85 (4.0) | 2.5 (3.4) | 2.7 (3.8) | 6.5 (15.1) | 159 | 331 |
+| Measles, London | 7.1 (11.0) | 2.2 (4.2) | 10.9 (16.5) | 11.3 (14.9) | 51.9 (58.5) | 750 | 964 |
+| Measles, 4-town panel | 28.2 (32.5) | 8.3 (10.5) | 38.5 (43.8) | 40.7 (44.1) | 99.0 (105) | 2,102 | 2,875 |
+| S&P 500 | 0.21 (0.99) | 0.15 (1.2) | 0.56 (1.3) | 1.2 (1.9) | 0.63 (3.0) | 14.8 | 167 |
 
 ## Same-model check
 
@@ -25,10 +25,10 @@ A library fails if any filter returned a non-finite loglik.
 
 | Library | theta 1 | theta 2 | theta 3 | non-finite | pass |
 |---|---:|---:|---:|---:|---:|
-| pypomp | -7,095.3 | -5,893.2 | -12,397.0 | 0 | yes |
-| pypomp, CuTe | -7,090.0 | -5,891.3 | -12,393.5 | 0 | yes |
-| pfjax | -7,091.3 | -5,896.6 | -12,379.9 | 0 | yes |
-| cuthbert | -7,088.7 | -5,894.1 | -12,379.8 | 0 | yes |
+| pypomp | -7,086.3 | -5,893.0 | -12,338.1 | 0 | yes |
+| pypomp, CuTe | -7,087.1 | -5,891.9 | -12,372.5 | 0 | yes |
+| pfjax | -7,095.9 | -5,896.4 | -12,290.2 | 0 | yes |
+| cuthbert | -7,086.0 | -5,891.1 | -12,348.0 | 0 | yes |
 | pydpf | -7,090.0 | -5,892.5 | -12,358.3 | 0 | yes |
 | particles, 36 cores | -7,105.6 | -5,892.9 | -12,211.9 | 0 | yes |
 | pypfilt, 36 cores | -7,098.1 | -5,893.2 | -12,314.0 | 0 | yes |
@@ -37,13 +37,11 @@ A library fails if any filter returned a non-finite loglik.
 
 | Library | theta 1 | theta 2 | theta 3 | non-finite | pass |
 |---|---:|---:|---:|---:|---:|
-| pypomp | -4,039.9 | -5,301.7 | -5,861.3 | 0 | yes |
-| pypomp, CuTe | -4,039.4 | -5,282.1 | -5,824.3 | 0 | yes |
-| pfjax | -4,045.1 | -5,322.7 | -5,944.9 | 0 | yes |
-| pfjax, PR | -4,045.6 | -5,338.5 | -5,900.0 | 0 | yes |
-| cuthbert | -4,040.8 | -5,271.4 | -5,842.4 | 0 | yes |
-| cuthbert, PR | -4,040.8 | -5,270.3 | -5,806.8 | 0 | yes |
-| pydpf | -4,038.7 | -5,263.6 | -5,860.6 | 0 | yes |
+| pypomp | -4,039.7 | -5,271.0 | -5,824.8 | 0 | yes |
+| pypomp, CuTe | -4,038.7 | -5,264.8 | -5,853.1 | 0 | yes |
+| pfjax | -4,045.0 | -5,353.4 | -5,865.6 | 0 | yes |
+| cuthbert | -4,039.3 | -5,277.6 | -5,939.7 | 0 | yes |
+| pydpf | -4,037.7 | -5,264.3 | -5,875.6 | 0 | yes |
 | particles, 36 cores | -4,039.4 | -5,265.0 | -5,886.2 | 0 | yes |
 | pypfilt, 36 cores | -4,038.5 | -5,275.2 | -5,911.6 | 0 | yes |
 
@@ -51,13 +49,11 @@ A library fails if any filter returned a non-finite loglik.
 
 | Library | theta 1 | theta 2 | theta 3 | non-finite | pass |
 |---|---:|---:|---:|---:|---:|
-| pypomp | -14,501.4 | -21,132.5 | -11,098.9 | 0 | yes |
-| pypomp, CuTe | -14,357.8 | -21,131.1 | -11,115.0 | 0 | yes |
-| pfjax | -14,906.1 | -21,284.8 | -11,213.5 | 0 | yes |
-| pfjax, PR | -14,727.7 | -21,188.3 | -11,241.6 | 0 | yes |
-| cuthbert | -14,625.5 | -21,299.9 | -11,105.1 | 0 | yes |
-| cuthbert, PR | -14,640.8 | -20,986.1 | -11,080.3 | 0 | yes |
-| pydpf | -14,387.9 | -21,184.0 | -11,080.0 | 0 | yes |
+| pypomp | -14,401.3 | -21,180.3 | -11,111.1 | 0 | yes |
+| pypomp, CuTe | -14,523.9 | -21,142.3 | -11,082.4 | 0 | yes |
+| pfjax | -14,735.6 | -21,185.6 | -11,234.8 | 0 | yes |
+| cuthbert | -14,493.7 | -21,105.8 | -11,080.3 | 0 | yes |
+| pydpf | -14,661.2 | -21,135.8 | -11,078.9 | 0 | yes |
 | particles, 36 cores | -14,806.2 | -21,071.8 | -11,112.7 | 0 | yes |
 | pypfilt, 36 cores | -14,530.6 | -21,189.0 | -11,075.8 | 0 | yes |
 
@@ -65,10 +61,10 @@ A library fails if any filter returned a non-finite loglik.
 
 | Library | theta 1 | theta 2 | theta 3 | non-finite | pass |
 |---|---:|---:|---:|---:|---:|
-| pypomp | 10,874.8 | 10,955.1 | 11,525.8 | 0 | yes |
-| pypomp, CuTe | 10,878.9 | 10,948.9 | 11,525.6 | 0 | yes |
-| pfjax | 10,868.4 | 10,928.1 | 11,525.0 | 0 | yes |
-| cuthbert | 10,879.0 | 10,942.2 | 11,525.9 | 0 | yes |
+| pypomp | 10,876.7 | 10,960.1 | 11,525.7 | 0 | yes |
+| pypomp, CuTe | 10,892.1 | 10,942.8 | 11,525.5 | 0 | yes |
+| pfjax | 10,855.9 | 10,911.4 | 11,525.3 | 0 | yes |
+| cuthbert | 10,884.4 | 10,957.9 | 11,525.4 | 0 | yes |
 | pydpf | 10,883.2 | 10,946.0 | 11,526.2 | 0 | yes |
 | particles, 36 cores | 10,881.8 | 10,937.0 | 11,525.5 | 0 | yes |
 | pypfilt, 36 cores | 10,891.0 | 10,958.6 | 11,525.9 | 0 | yes |

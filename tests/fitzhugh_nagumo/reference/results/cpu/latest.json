@@ -1,22 +1,22 @@
 {
-  "timestamp": "2026-11-06T21:05:36+00:00",
-  "pypomp_version": "1.4.0",
-  "pypomp_source": null,
-  "jax_version": "0.11.2",
+  "timestamp": "2026-12-11T18:35:55+00:00",
+  "pypomp_version": "1.5.0rc1",
+  "pypomp_source": "file:///home/aaronabk/research/pypomp",
+  "jax_version": "0.12.1",
   "backend": "default",
   "cute_rng": null,
   "backend_reports": null,
-  "quant_git_sha": "392fa7b8fa6f5d13d6be92c09284bf794ac8e52a",
+  "quant_git_sha": "42d1c9084c5c29c00a9625b8b0dc539c5bbd8d2e",
   "hardware": {
     "cpu_model": "Intel(R) Xeon(R) Gold 6154 CPU @ 3.00GHz",
-    "nodelist": "gl3080",
+    "nodelist": "gl3179",
     "cores": 1
   },
   "devices": [
     "cpu:0"
   ],
   "slurm": {
-    "job_id": "65581780",
+    "job_id": "841633",
     "partition": "standard",
     "cpus": "1"
   },
@@ -27,7 +27,7 @@
     "validation_scope": "full simulator check",
     "scope": "Strang simulator only; no likelihood, gradient, optimizer, or 2019 experiment reproduction.",
     "jax_enable_x64": true,
-    "elapsed_seconds_including_compile": 10.624401886947453
+    "elapsed_seconds_including_compile": 13.79287520237267
   },
   "reference_record_sha256": "ba73a1365921c911d47b291e51b3822598323031331b8cfcf1adb5a65da265f0",
   "reference_input_sha256": {
@@ -72,10 +72,10 @@
     "reference/run.py": "6b7077a20572f5d6048e7ab23412086a971e44e6e2838227bc15e047f4bcbe16"
   },
   "output_sha256": {
-    "coupled.csv": "a53e46d41d11ee3646b59293c149d9c4c66b3c0d46de7774c747f32ab2fcda43",
-    "distribution.csv": "baa75ab1a6024ebd2e0ab8a7fafd5067d097abdf473beb5c0d7ea66ae2899caa",
-    "endpoints.csv": "44196942bbaf8994e14cdf72fa32d587962e3ff96ee0ac08993a18951f4f29f4",
-    "timings.csv": "6e04b9c5838730e134a588f85b52f81b584a7ac81f548335a757fb8e22bcf513",
-    "validation.json": "1228800fce63fbf722fcaaeb751272257accf294a749921a6e440024e52b2e03"
+    "coupled.csv": "73ddeca1bdbec4d89efcde7f98fe523ad2f21b2aca134a3dced391de33e90ed9",
+    "distribution.csv": "60b498df21ea499a18b40cfcb5dab1b09b14dd9fd3ed4012eaf7d47ec3322ddb",
+    "endpoints.csv": "21cd2aea3f48e849ec0d9908d84450d6b52e084e815598a991eee36e0605df5c",
+    "timings.csv": "85fdc59a1d66a5b81059a3f03df7a12b2ed9fbf16d45d07d5505476420a42961",
+    "validation.json": "57f66d7a7ef4301a67ee64d151ba64709694afb391302534109965dff4005254"
   }
 }

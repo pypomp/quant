@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-06T22:03:48+00:00",
+  "timestamp": "2026-12-11T22:45:40+00:00",
   "run_config": {
     "kind": "algorithms",
     "model": "dacca",
@@ -13,7 +13,7 @@
     "NP_FITR": 5000,
     "NP_EVAL": 5000,
     "NREPS_EVAL": 36,
-    "execution_time": 517.0280430316925,
+    "execution_time": 407.60740208625793,
     "platform": "gpu"
   },
   "results_history": [
@@ -21,7 +21,7 @@
       "method": "mif",
       "kind": "trace",
       "panel": false,
-      "execution_time": 507.66622161865234,
+      "execution_time": 398.73323583602905,
       "config": {
         "J": 5000,
         "M": 1000,
@@ -34,7 +34,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 7.0351879596710205,
+      "execution_time": 6.713775873184204,
       "config": {
         "J": 5000,
         "reps": 36,
@@ -45,7 +45,7 @@
       "method": "pfilter",
       "kind": "table",
       "panel": false,
-      "execution_time": 2.289879322052002,
+      "execution_time": 2.1243960857391357,
       "config": {
         "J": 5000,
         "reps": 36,
@@ -53,23 +53,23 @@
       }
     }
   ],
-  "pypomp_version": "1.4.0",
-  "pypomp_source": null,
-  "jax_version": "0.11.2",
+  "pypomp_version": "1.5.0rc1",
+  "pypomp_source": "file:///home/aaronabk/research/pypomp",
+  "jax_version": "0.12.1",
   "backend": "default",
   "cute_rng": null,
   "backend_reports": null,
-  "quant_git_sha": "392fa7b8fa6f5d13d6be92c09284bf794ac8e52a",
+  "quant_git_sha": "42d1c9084c5c29c00a9625b8b0dc539c5bbd8d2e",
   "hardware": {
     "cpu_model": "AMD EPYC 9575F 64-Core Processor",
-    "nodelist": "gl1801",
+    "nodelist": "gl1809",
     "cores": 128
   },
   "devices": [
     "cuda:0"
   ],
   "slurm": {
-    "job_id": "65580751",
+    "job_id": "841626",
     "partition": "gpu-rtx6000",
     "gpus": "rtx_pro_6000_blackwell:1",
     "gpu_type": "NVIDIA RTX PRO 6000 Blackwell Server Edition"
