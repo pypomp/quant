@@ -67,7 +67,9 @@ Each job writes its own JSON into results/, so the jobs can run concurrently.
 #     sbatch_args: { time: "01:30:00" }
 # --- END SLURM CONFIG ---
 
+import contextlib
 import functools
+import itertools
 import json
 import os
 import sys
@@ -400,16 +402,131 @@ def speed_cute():
     return rows, reports, failures
 
 
-# Quantile functions u -> x of jax.random's approximate samplers, from its
-# private helpers: jax.random exposes no uniform-driven form.
-_poisson_from_normal = jax.jit(_jax_random.poisson.__globals__["_poisson_from_normal"])
+# jax.random's approximate gamma base quantile u -> x, from its private
+# coefficients: jax.random exposes no uniform-driven form.
 _CHI2_COEF = np.asarray(
     _jax_random.gamma.__globals__["_CHI2_QUANTILE_COEF"], dtype=np.float32
 )
 JAX_GAMMA_BOOSTS = int(_jax_random.gamma.__globals__["_LOGGAMMA_NUM_BOOSTS"])
 PP_GAMMA_BOOSTS = 3
-# Exact quantile of a float32 uniform: the best any float32-driven sampler can do.
-FLOOR = "exact (float32 u)"
+FLOOR = "best on u grid"
+U_BITS = 23 if jax.config.jax_legacy_random_uniform else 24
+
+
+def _grid_uniform(key, shape=(), dtype=jnp.float32, minval=0.0, maxval=1.0, **_):
+    """Every value jax.random.uniform can return, once each, in place of a draw."""
+    dtype = jnp.dtype(dtype)
+    assert int(np.prod(shape)) == 2**U_BITS, shape
+    f = jax.lax.iota(jnp.int32, 2**U_BITS).astype(dtype) * dtype.type(2.0**-U_BITS)
+    lo, hi = jnp.asarray(minval, dtype), jnp.asarray(maxval, dtype)
+    return jnp.maximum(lo, f * (hi - lo) + lo).reshape(shape)
+
+
+@contextlib.contextmanager
+def uniform_grid():
+    """Swap the grid in for jax.random.uniform, both the public function that
+    pypomp calls and the one jax.random's own samplers call."""
+    core = _jax_random.poisson.__globals__
+    saved = jax.random.uniform, core["uniform"]
+    jax.random.uniform = core["uniform"] = _grid_uniform
+    jax.clear_caches()
+    try:
+        yield
+    finally:
+        jax.random.uniform, core["uniform"] = saved
+        jax.clear_caches()
+
+
+REPLAY_KEY = jax.random.key(3)
+REPLAY_N = 10**5
+
+
+def grid_index(key, n):
+    """Grid index of each draw jax.random.uniform(key, (n,)) makes."""
+    return np.asarray(jax.random.bits(key, (n,), jnp.uint32)) >> (32 - U_BITS)
+
+
+def check_grid():
+    """Whether jax.random.uniform(key) is the grid at the key's top U_BITS
+    bits, so that the equally weighted grid is its distribution."""
+    lo = np.nextafter(np.float32(-1), np.float32(0))
+    idx = grid_index(REPLAY_KEY, REPLAY_N)
+    ok = True
+    for a, b in [(0.0, 1.0), (lo, 1.0)]:
+        grid = np.asarray(_grid_uniform(None, (2**U_BITS,), jnp.float32, a, b))
+        real = jax.random.uniform(REPLAY_KEY, (REPLAY_N,), jnp.float32, a, b)
+        ok &= bool(np.array_equal(np.asarray(real), grid[idx]))
+    return ok
+
+
+def grid_cdf(sample, k_max, params, idx):
+    """Exact CDF on 0..k_max (or past it, to the largest draw) of
+    sample(key, *params) over the uniform grid, and its draws at grid idx."""
+    n = 2**U_BITS
+    x = np.asarray(sample(jax.random.key(0), *(jnp.full((n,), p) for p in params)))
+    x = x.astype(np.int64)
+    assert x.min() >= 0, x.min()
+    return np.cumsum(np.bincount(x, minlength=k_max + 1)) / n, x[idx]
+
+
+def best_grid_cdf(exact_cdf, n=None):
+    """CDF of each grid cell mapped to the exact quantile of its midpoint, the
+    rounding of exact_cdf to the grid and so the least W1 on it."""
+    n = n or 2**U_BITS
+    return np.clip(np.floor(exact_cdf * n - 0.5) + 1, 0, n) / n
+
+
+def best_grid_tvd(exact_cdf, n=None):
+    """Least TVD on the grid: the exact pmf rounded to multiples of 1/n that
+    sum to 1, by largest remainder."""
+    n = n or 2**U_BITS
+    pmf = np.diff(exact_cdf, prepend=0.0)
+    m = np.floor(pmf * n)
+    m[np.argsort(m - pmf * n)[: int(n - m.sum())]] += 1
+    return float(0.5 * (np.sum(np.abs(m / n - pmf)) + (1.0 - exact_cdf[-1])))
+
+
+def w1_tvd(F, exact_cdf):
+    pmf_diff = np.diff(F, prepend=0.0) - np.diff(exact_cdf, prepend=0.0)
+    tvd = 0.5 * (np.sum(np.abs(pmf_diff)) + (1.0 - exact_cdf[-1]))
+    return float(np.sum(np.abs(F - exact_cdf))), float(tvd)
+
+
+def w1_scipy(F, exact_cdf):
+    k = np.arange(F.size)
+    return float(
+        stats.wasserstein_distance(
+            k, k, np.diff(F, prepend=0.0), np.diff(exact_cdf, prepend=0.0)
+        )
+    )
+
+
+def check_floor(n=12, trials=40):
+    """Largest gap between the floors and the least W1 and TVD over every
+    distribution an n-point grid can give, enumerated, for random pmfs."""
+    rng = np.random.default_rng(0)
+    gap = 0.0
+    for _ in range(trials):
+        k = int(rng.integers(2, 7))
+        cdf = np.cumsum(rng.dirichlet(np.full(k, 0.5)))
+        least = np.full(2, np.inf)
+        for cut in itertools.combinations(range(n + k - 1), k - 1):
+            counts = np.diff([-1, *cut, n + k - 1]) - 1
+            least = np.minimum(least, w1_tvd(np.cumsum(counts) / n, cdf))
+        floor = w1_tvd(best_grid_cdf(cdf, n), cdf)[0], best_grid_tvd(cdf, n)
+        gap = max(gap, *np.abs(least - floor))
+    return float(gap)
+
+
+def replay(entries):
+    """Mismatches between real draws with REPLAY_KEY and the grid's draws at
+    the grid indices of that key."""
+    rows = []
+    for dist, method, value, fn, params, expected in entries:
+        x = np.asarray(fn(REPLAY_KEY, *(jnp.full((REPLAY_N,), p) for p in params)))
+        bad = int(np.sum(x.astype(np.int64) != expected))
+        rows.append({"dist": dist, "method": method, "value": value, "mismatches": bad})
+    return rows
 
 
 def _u32(u):
@@ -447,29 +564,6 @@ def pp_gamma_temme_base_inv(u, a):
     return a_f * jnp.exp(_log_lambda_rational(_temme_eta(_norm32(u), a_f, jnp.float32)))
 
 
-def discrete_w1_tvd(q_fn, ks, exact_cdf, exact_pmf):
-    """Exact W1 (= L1 inverse-CDF error) and TVD of a monotone discrete
-    quantile function q_fn(u), from its CDF at ks found by bisection. ks may be
-    a window [k_min, k_max]; ks[0] then stands for P(X <= k_min)."""
-    lo = np.zeros_like(ks, dtype=np.float64)
-    hi = np.ones_like(ks, dtype=np.float64)
-    for _ in range(40):
-        mid = 0.5 * (lo + hi)
-        le = np.asarray(q_fn(mid)) <= ks
-        lo = np.where(le, mid, lo)
-        hi = np.where(le, hi, mid)
-    F = np.clip(0.5 * (lo + hi), 0.0, 1.0)
-    tail_diff = abs(max(0.0, 1.0 - F[-1]) - max(0.0, 1.0 - exact_cdf[-1]))
-    if ks[0] > 0:
-        head_diff = abs(F[0] - exact_cdf[0])
-        pmf_diff = np.sum(np.abs(np.diff(F) - exact_pmf[1:]))
-    else:
-        head_diff = 0.0
-        pmf_diff = np.sum(np.abs(np.diff(np.concatenate([[0.0], F])) - exact_pmf))
-    w1 = float(np.sum(np.abs(F - exact_cdf)))
-    return w1, float(0.5 * (head_diff + pmf_diff + tail_diff))
-
-
 def gamma_boosted_w1(q_base_fn, alpha, n_boost, u_grid, x_grid):
     """Exact W1 of a Stuart-boosted Gamma(alpha, 1) sampler whose base draw at
     shape alpha + n_boost has quantile function q_base_fn, by quadrature."""
@@ -486,91 +580,78 @@ def gamma_boosted_w1(q_base_fn, alpha, n_boost, u_grid, x_grid):
     return float(np.trapezoid(np.abs(diffs), x_grid))
 
 
+def discrete_rows(dist, samplers, exact_cdf, k_max, params, value, sd, idx, replays):
+    rows = []
+    for method, fn in {**samplers, FLOOR: None}.items():
+        if fn is None:
+            cdf = exact_cdf(np.arange(k_max + 1))
+            F = best_grid_cdf(cdf)
+            w1, tvd = w1_tvd(F, cdf)[0], best_grid_tvd(cdf)
+        else:
+            F, drawn = grid_cdf(fn, k_max, params, idx)
+            cdf = exact_cdf(np.arange(F.size))
+            w1, tvd = w1_tvd(F, cdf)
+            replays.append((dist, method, value, fn, params, drawn))
+        rows.append(
+            {
+                "value": value,
+                "sd": sd,
+                "method": method,
+                "w1": w1,
+                "tvd": tvd,
+                "w1_scipy": w1_scipy(F, cdf),
+            }
+        )
+    return rows
+
+
 def deterministic():
-    out = {}
+    out = {"u_bits": U_BITS}
+    checks = {"grid": check_grid(), "floor_gap": check_floor(), "replay_n": REPLAY_N}
+    idx = grid_index(REPLAY_KEY, REPLAY_N)
+    replays = []
 
     lams = np.geomspace(0.1, 10_000.0, GRID_POINTS)
     if GRID_POINTS >= 10:
         lams = np.sort(np.unique(np.append(lams, [3.99, 4.01, 9.99, 10.01, 1000.0])))
-    lams = _u32(lams)
-    windows = [
-        (
-            max(0, int(stats.poisson.ppf(1e-12, lam)) - 5),
-            int(stats.poisson.isf(1e-12, lam)) + 5,
-        )
-        for lam in lams
-    ]
-    k_pad = max(hi - lo + 1 for lo, hi in windows) + 4
-
-    def padded(f, pad):
-        return lambda u: f(np.pad(u, (0, pad), constant_values=0.5))[: u.size]
-
-    rows = []
-    for lam, (k_min, k_max) in zip(lams, windows):
-        lam = float(lam)
-        ks = np.arange(k_min, k_max + 1)
-        ecdf, epmf = stats.poisson.cdf(ks, lam), stats.poisson.pmf(ks, lam)
-        q_fns = {
-            f"pypomp {m}": (
-                lambda u, m=m, lam=lam: ppr.poissoninv(
-                    jnp.asarray(u, jnp.float32), jnp.float32(lam), method=m
-                )
-            )
-            for m in ("rational", "giles")
-        }
-        q_fns["jax approx"] = lambda u, lam=lam: _poisson_from_normal(
-            _norm32(u), jnp.float32(lam)
-        )
-        q_fns[FLOOR] = lambda u, lam=lam: stats.poisson.ppf(_u32(u), lam)
-        for method, q in q_fns.items():
-            w1, tvd = discrete_w1_tvd(padded(q, k_pad - ks.size), ks, ecdf, epmf)
-            rows.append(
-                {
-                    "value": lam,
-                    "sd": np.sqrt(lam),
-                    "method": method,
-                    "w1": w1,
-                    "tvd": tvd,
-                }
-            )
-    out["poisson"] = {"param": "lambda", "fixed": {}, "rows": rows}
-    print("deterministic poisson done", flush=True)
-
     n_bin = 100
-    ks = np.arange(0, n_bin + 1)
     ps = np.linspace(0.01, 0.99, GRID_POINTS)
     if GRID_POINTS >= 10:
         ps = np.sort(np.unique(np.append(ps, [0.0079, 0.0081, 0.039, 0.041])))
-    ps = _u32(ps)
-    rows = []
-    for p in ps:
-        p = float(p)
-        ecdf, epmf = stats.binom.cdf(ks, n_bin, p), stats.binom.pmf(ks, n_bin, p)
-        q_fns = {
-            f"pypomp {m}": (
-                lambda u, m=m, p=p: ppr.binominv(
-                    jnp.asarray(u, jnp.float32),
-                    jnp.int32(n_bin),
-                    jnp.float32(p),
-                    method=m,
-                )
+
+    pois_rows, bin_rows = [], []
+    with uniform_grid():
+        for lam in map(float, _u32(lams)):
+            pois_rows += discrete_rows(
+                "poisson",
+                ACC_SAMPLERS["poisson"],
+                lambda k, lam=lam: stats.poisson.cdf(k, lam),
+                max(25, int(stats.poisson.isf(1e-15, lam)) + 5),
+                (jnp.float32(lam),),
+                lam,
+                np.sqrt(lam),
+                idx,
+                replays,
             )
-            for m in ("rational", "normal")
-        }
-        q_fns[FLOOR] = lambda u, p=p: stats.binom.ppf(_u32(u), n_bin, p)
-        for method, q in q_fns.items():
-            w1, tvd = discrete_w1_tvd(q, ks, ecdf, epmf)
-            rows.append(
-                {
-                    "value": p,
-                    "sd": np.sqrt(n_bin * p * (1 - p)),
-                    "method": method,
-                    "w1": w1,
-                    "tvd": tvd,
-                }
+        print("deterministic poisson done", flush=True)
+        for p in map(float, _u32(ps)):
+            bin_rows += discrete_rows(
+                "binomial",
+                ACC_SAMPLERS["binomial"],
+                lambda k, p=p: stats.binom.cdf(k, n_bin, p),
+                n_bin,
+                (jnp.int32(n_bin), jnp.float32(p)),
+                p,
+                np.sqrt(n_bin * p * (1 - p)),
+                idx,
+                replays,
             )
-    out["binomial"] = {"param": "p", "fixed": {"n": n_bin}, "rows": rows}
-    print("deterministic binomial done", flush=True)
+        print("deterministic binomial done", flush=True)
+    out["poisson"] = {"param": "lambda", "fixed": {}, "rows": pois_rows}
+    out["binomial"] = {"param": "p", "fixed": {"n": n_bin}, "rows": bin_rows}
+    checks["replay"] = replay(replays)
+    out["checks"] = checks
+    print("deterministic checks done", flush=True)
 
     u_grid = (np.arange(GAMMA_QUAD_M) + 0.5) / GAMMA_QUAD_M
     p_x = np.unique(

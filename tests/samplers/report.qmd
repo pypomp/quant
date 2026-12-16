@@ -44,11 +44,11 @@ DISTS = ["poisson", "binomial", "gamma", "nbinomial"]
 TITLES = dict(poisson="Poisson", binomial="Binomial", gamma="Gamma", nbinomial="Negative binomial")
 SAMPLER_ORDER = [
     "pypomp rational", "pypomp giles", "pypomp normal", "pypomp temme", "pypomp",
-    "jax approx", "jax exact", "exact (float32 u)",
+    "jax approx", "jax exact", "best on u grid",
 ]
 COLORS = {
     "pypomp rational": "C0", "pypomp giles": "C2", "pypomp normal": "C2", "pypomp temme": "C2",
-    "pypomp": "C0", "jax approx": "C1", "jax exact": "C3", "exact (float32 u)": "grey",
+    "pypomp": "C0", "jax approx": "C1", "jax exact": "C3", "best on u grid": "grey",
 }
 plt.rcParams.update({"font.size": 9, "axes.titlesize": 9, "legend.fontsize": 7})
 
@@ -192,13 +192,14 @@ N_ACC = acc["meta"]["run_config"]["N_ACC"]
 #| output: asis
 print(
     "W₁ is the exact Wasserstein-1 distance between each sampler's distribution and the true one, "
-    "computed without sampling from the sampler's inverse CDF (Poisson, Binomial) or by quadrature over "
-    f"its base inverse CDF and the Stuart boost (Gamma, {det['gamma']['quad_m']} nodes; pypomp boosts by "
-    f"{det['gamma']['boosts']['pypomp']}, JAX by {det['gamma']['boosts']['jax approx']}), divided by the "
-    "true standard deviation. TVD is the total variation distance (discrete samplers only). Every method "
-    "is evaluated on float32 uniforms, as the samplers draw them, and the normal-based methods map u to a "
-    "normal by float32 sqrt(2)·erf_inv(2u − 1), as jax.random.normal does; the grey dashed line is the exact quantile "
-    "of those float32 uniforms, the floor no float32-driven sampler can go below. Lower is better."
+    "divided by the true standard deviation; TVD is the total variation distance (discrete samplers only). "
+    f"Poisson and Binomial: each sampler is run once on every one of the 2^{det['u_bits']} values "
+    "jax.random.uniform can return, which gives its exact distribution. The grey dashed line is the least "
+    f"W₁ (top) and TVD (bottom) any sampler driven by that grid can reach: the true CDF (top) or pmf (bottom) "
+    f"rounded to multiples of 2^-{det['u_bits']}. Gamma: quadrature over each "
+    f"method's base inverse CDF and the Stuart boost ({det['gamma']['quad_m']} nodes; pypomp boosts by "
+    f"{det['gamma']['boosts']['pypomp']}, JAX by {det['gamma']['boosts']['jax approx']}), with u mapped to a "
+    "normal by float32 sqrt(2)·erf_inv(2u − 1), as jax.random.normal does. Lower is better."
 )
 ```
 
@@ -213,7 +214,7 @@ for j, dist in enumerate(["poisson", "binomial", "gamma"]):
     for m in ordered(df["method"]):
         g = df[df["method"] == m].sort_values("value")
         w = (g["w1"] / g["sd"]).clip(lower=1e-12)
-        kw = dict(color="grey", ls="--", lw=1) if m == "exact (float32 u)" else dict(marker="o", ms=3, color=COLORS[m])
+        kw = dict(color="grey", ls="--", lw=1) if m == "best on u grid" else dict(marker="o", ms=3, color=COLORS[m])
         axes[0, j].plot(g["value"], w, label=m, **kw)
         if "tvd" in g:
             axes[1, j].plot(g["value"], g["tvd"].clip(lower=1e-12), label=m, **kw)
@@ -251,6 +252,42 @@ for dist in ["poisson", "binomial", "gamma"]:
         })
 print("Summary over the parameter grid.\n")
 print(pd.DataFrame(rows).to_html(index=False, classes="table table-sm", border=0))
+```
+
+```{python}
+#| label: det-checks
+#| output: asis
+chk = det["checks"]
+rep = pd.DataFrame(chk["replay"])
+disc = pd.concat([pd.DataFrame(det[d]["rows"]) for d in ["poisson", "binomial"]], ignore_index=True)
+rel = ((disc["w1"] - disc["w1_scipy"]).abs() / disc["w1_scipy"]).max()
+fl = disc[disc["method"] == "best on u grid"].set_index("value")
+smp = disc[disc["method"] != "best on u grid"]
+below = int(((smp["w1"] < smp["value"].map(fl["w1"]) * (1 - 1e-9))
+             | (smp["tvd"] < smp["value"].map(fl["tvd"]) * (1 - 1e-9))).sum())
+n_bad = int(rep["mismatches"].sum())
+
+
+def verdict(ok):
+    return "PASS" if ok else "FAIL"
+
+
+rows = [
+    dict(check="Uniform grid", compared=f"{chk['replay_n']:,} jax.random.uniform draws, on [0, 1) and (−1, 1), "
+         f"vs the grid at each key's top {det['u_bits']} bits", result="identical" if chk["grid"] else "differ",
+         verdict=verdict(chk["grid"])),
+    dict(check="Replay", compared=f"{chk['replay_n']:,} real draws from each sampler vs the grid's draws at the "
+         f"same grid points, {len(rep)} sampler and parameter pairs", result=f"{n_bad:,} mismatches",
+         verdict=verdict(n_bad == 0)),
+    dict(check="W₁", compared="W₁ vs scipy.stats.wasserstein_distance of the same distributions",
+         result=f"max relative difference {rel:.1e}", verdict=verdict(rel < 1e-6)),
+    dict(check="Floor", compared="floor vs the least W₁ and TVD over every distribution a 12-point grid can give, "
+         "40 random pmfs", result=f"max gap {chk['floor_gap']:.1e}", verdict=verdict(chk["floor_gap"] < 1e-12)),
+    dict(check="Above floor", compared="each sampler's W₁ and TVD vs the floor", result=f"{below} below",
+         verdict=verdict(below == 0)),
+]
+print("Checks on the Poisson and Binomial computation.\n")
+print(checks.rows_html(rows))
 ```
 
 ### Distributions
